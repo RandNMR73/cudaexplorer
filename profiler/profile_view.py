@@ -80,14 +80,17 @@ def bottleneck(k, plan) -> dict | None:
     """The first screen: the largest thing a change to the program could save, where, why, the most it could save, and what to try. The order and every ceiling are
     perf/attempts.py's, as in the command: parts of the program's own time, without this profiler's. None when more is unexplained than explained by any one."""
     each = [(p or row, p, row) for row in plan["next"] for p in row["parts"] or [None]]         # a cause's parts are bottlenecks of their own: one fix doesn't help both
-    _, part, top = max(each, key=lambda x: x[0]["at_most"]["saves"], default=(None, None, None))
+    _, part, top = max(each, key=lambda x: x[0]["alone"] if x[1] is None else x[0]["at_most"]["saves"], default=(None, None, None))
     if not top or top["id"] == "unexplained":
         return None
     raw = next((p for c in k["record"]["causes"] if c["id"] == top["id"] for p in c.get("parts") or [] if part and p["name"] == part["name"]), None)
     line = raw if raw and raw.get("file") else top["where"][0] if top["where"] and not part else None
     tip = next((a for a in top["advice"] if not a["about"] or part and a["about"] == part["name"]), None)
+    most = (part or top)["at_most"]
+    if tip and tip["predicted"] and 1 - tip["predicted"]["low"] > most["saves"]:       # what to try reaches further than this part
+        most = top["at_most"]
     name = part["name"] if part else top["name"] or LABELS[top["id"]]
-    return {"group": "timers" if name.startswith("a timer") and top["id"] == "waiting" else top["id"], "name": name, "most": (part or top)["at_most"], "source": (part or top)["source"], "why": top["evidence"],
+    return {"group": "timers" if name.startswith("a timer") and top["id"] == "waiting" else top["id"], "name": name, "share": part["at_most"]["saves"] if part else top["alone"], "most": most, "source": (part or top)["source"], "why": top["evidence"],
             "file": line and line["file"], "line": line and line["line"], "tip": tip}
 
 

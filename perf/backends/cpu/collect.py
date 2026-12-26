@@ -23,6 +23,8 @@ from pathlib import Path
 
 CACHE = Path(os.environ.get("KERNEL_EXPLORER_HOME", Path.home() / ".cache/kernel-explorer")) / "pmc"
 FIXED = ("FIXED_CYCLES", "FIXED_INSTRUCTIONS")
+RECORDER = 7500             # instructions that macOS runs to take one sample, in the counts of the thread it interrupts: 7,500 to 12,000 in loops
+                            # with a known number of turns, at 500 and at 1,000 us alike. The least of them, so as never to take off the program's own
 CONFIGURABLE = 8            # besides the two fixed ones
 
 

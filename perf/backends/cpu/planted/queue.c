@@ -20,6 +20,6 @@ __attribute__((noinline)) static long waited(const Person *p) {
 int main(void) {
   for (int i = 0; i < PEOPLE; i++) { place(i)->behind = i + 1 < PEOPLE ? place(i + 1) : 0; place(i)->waited = i % 60; }
   long sum = mix(1, BITS) & 1;
-  for (int k = 0; k < 4000; k++) sum += waited(place(0));
+  for (int k = 0; k < 4000; k++) { sum += waited(place(0)); __asm__ volatile("" : : : "memory"); }
   printf("%ld\n", sum);
 }

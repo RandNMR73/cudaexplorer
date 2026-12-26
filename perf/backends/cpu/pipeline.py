@@ -129,6 +129,8 @@ def decode(addr, name, text) -> Op:
             op.lat = "mul"
         elif name in ("fmov", "movi", "mvni") and not rest or name == "mov" and len(parts) == 2 and not re.search(r"\[", op.text):
             op.lat = "zero"
+            if name == "mov" or name == "movi" and re.fullmatch(r"#(0x)?0+", parts[-1]):
+                op.kind = "none"                # clearing or copying a whole register is done while renaming; other constants take a unit
         if op.lat != "zero" and name not in ("fmov", "umov", "smov", "mov", "dup", "ins"):
             op.data = ("f" if name[0] == "f" or "cvtf" in name else "i") + letter + (("x" + lanes) if vector and lanes else "")
         if fp is False or name in ("fcmp", "fccmp", "fcmpe"):
@@ -149,11 +151,14 @@ def decode(addr, name, text) -> Op:
     return op
 
 
-def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
-    """Cycles an iteration once it has settled. `carried=False` lets every turn start fresh, which leaves only the widths."""
+def simulate(ops, costs, carried=True, without=(), turns=48, handed="forward", chained=True) -> float:
+    """Cycles an iteration once it has settled. `carried=False` lets every turn start fresh. `chained=False` lets nothing wait for a value at all,
+    which leaves only the widths: the two differ when one turn is longer than the core can look ahead. `handed` is the
+    price of loading what was just stored: this has no single cost, so `forward_low` gives the other end of its range."""
     lat = dict(costs["lat"], zero=0, atomic=costs["atomic"])
-    ports = {"int": costs["ports"]["int"], "fp": costs["ports"]["fp"], "load": costs["ports"]["load"], "store": costs["ports"]["store"], "imul": 2,
-             "branch": 2, "fdiv": costs["ports"]["fdiv"], "sdiv": costs["ports"]["sdiv"], "atomic": 1 / costs["atomic"]}
+    ports = {"int": costs["ports"]["int"], "fp": costs["ports"]["fp"], "load": costs["ports"]["load"], "store": costs["ports"]["store"],
+             "moves": costs["ports"]["moves"], "imul": 2,
+             "branch": 2, "fdiv": costs["ports"]["fdiv"], "sdiv": costs["ports"]["sdiv"], "atomic": 1 / costs.get("atomic_next", costs["atomic"])}
     if "atomic" in without:
         lat["atomic"], ports["atomic"] = lat["int"], ports["store"]
     if "divide" in without:
@@ -178,19 +183,22 @@ def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
                 clock = max(clock, retire[-ROB])
             sooner = dict(op.late)
             t = clock
-            for r in op.uses:
+            for r in op.uses if chained else ():
                 need = ready.get(r, 0)
                 if sooner.get(r) == "last":
                     need -= lat[op.lat] - 1
                 t = max(t, need)
             cost = lat[op.lat] + op.extra
             place = (op.mem, tuple(version[r] for r in _regs(op.mem))) if op.mem else None      # the same words mean the same place until a register changes
-            if op.kind == "load" and place in stored and "forward" not in without:
+            if op.kind == "load" and place in stored and chained:
+                # without a hand-over the value would stay in a register: it is still waited for, but costs nothing more
                 t = max(t, stored[place] - 1)
-                cost = lat["forward"]
-            if op.kind in ports and not fused:
-                cap, need, c = ports[op.kind], op.slots, int(t)
-                u = used[op.kind]
+                cost = 0 if "forward" in without else lat.get(handed, lat["forward"])
+            if op.kind == "atomic" and place in stored and chained and "atomic" not in without:
+                t = max(t, stored[place] - 1)       # two locked operations on one place take turns; on two places they overlap
+            for kind in () if fused else (op.kind, "moves") if op.kind in ("load", "store") else (op.kind,) if op.kind in ports else ():
+                cap, need, c = ports[kind], op.slots, int(t)
+                u = used[kind]
                 if cap >= 1:
                     while u[c] + 1 > cap and u[c] > 0 and cap - u[c] < 0.5:
                         c += 1
@@ -217,7 +225,7 @@ def simulate(ops, costs, carried=True, without=(), turns=48) -> float:
                 if k == "int":
                     ready[r] = max(clock, ready.get(r, 0)) + lat["int"]        # the address moves on without waiting for the data
                     version[r] += 1
-            if op.kind == "store" and place:
+            if op.kind in ("store", "atomic") and place:
                 stored[place] = end + 1
             last = max(last, end)
             retire.append(last)
@@ -277,6 +285,7 @@ class Region:
     inner: bool = True
     core: float = 0             # cycles a turn with all data at hand and every branch predicted
     parts: dict = field(default_factory=dict)       # that, by cause
+    soft: float = 0             # the part of it that may not be there: a stored value is at times handed over without a wait
     ideal: float = 0            # cycles a turn if it were vector and nothing waited
     lanes: int = 1              # how many times wider it could be, when it is one at a time
     reason: str = ""
@@ -332,7 +341,7 @@ def least(r, costs) -> float:
     fp += (whole if lanes > 1 else 0) - min(times, adds)
     wholes = len(work) if lanes == 1 else 0
     loads, stores = (sum(moved(o) for o in r.ops if o.kind == k and "sp" not in o.mem and not fixed_place(o, r)) / 16 for k in ("load", "store"))
-    got = max(fp / ports["fp"], loads / ports["load"], stores / ports["store"], wholes / ports["int"], (fp + loads + stores) / ports["width"])
+    got = max(fp / ports["fp"], loads / ports["load"], stores / ports["store"], (loads + stores) / ports["moves"], wholes / ports["int"], (fp + loads + stores) / ports["width"])
     return min(got, r.ideal) if got else r.ideal
 
 
@@ -356,19 +365,25 @@ def remainder_cost(r, costs) -> float:
     return n * max(9 / costs["ports"]["width"], 4 / costs["ports"]["fp"], 2 / 2)
 
 
-def analyse(r, costs, remarks=()) -> Region:
-    """Split the time a turn takes with everything at hand. `remarks` are the vectorizer's words about this loop's lines."""
+def analyse(r, costs, remarks=(), again=True) -> Region:
+    """Split the time a turn takes with everything at hand. `remarks` are the vectorizer's words about this loop's lines. Without `again` nothing
+    is handed from one turn to the next: for a function, whether one call waits for the last isn't in its own code."""
     ops = [o for o in r.ops if o.name not in ("nop", "hint")]
     if not ops:
         return r
-    core = simulate(ops, costs)
+    core = simulate(ops, costs, carried=again)
     width = min(core, simulate(ops, costs, carried=False, without=("divide", "atomic")))
+    # a long chain within one turn, or in code without a loop, starts fresh and is still slow: the core can't look ahead far enough to overlap
+    # it with the next. A small difference is only how well the operations pack
+    free = min(width, simulate(ops, costs, carried=False, without=("divide", "atomic"), chained=False))
+    width = free if width - free > 0.1 * core else width
     p, left = {}, core - width
     for cause, there in (("divide", any(o.kind in ("fdiv", "sdiv") for o in ops)), ("atomic", any(o.kind == "atomic" for o in ops)),
                          ("forward", any(o.kind == "store" for o in ops) and any(o.kind == "load" for o in ops))):
-        p[cause] = min(left, max(0.0, core - simulate(ops, costs, without=(cause,)))) if there else 0.0
+        p[cause] = min(left, max(0.0, core - simulate(ops, costs, carried=again, without=(cause,)))) if there else 0.0
         left -= p[cause]
     r.core, r.ideal = core, width
+    r.soft = min(p["forward"], max(0.0, core - simulate(ops, costs, carried=again, handed="forward_low"))) if p["forward"] else 0.0
     r.parts = {"divide": p["divide"], "sync": p["atomic"], "store_order": p["forward"], "dependency": max(0.0, left)}
     words = " ".join(remarks)
     lanes = one_at_a_time(r)

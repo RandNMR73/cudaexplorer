@@ -39,13 +39,14 @@ static struct { Bits used[8]; u64 line; u32 valid, held; int writer, contested; 
 static __thread Th *me;
 static Th *all[64];
 static atomic_int count, over;
+static _Atomic u64 touched, met[1 << 20];       /* lines used so far, and a bit for each of them: 8 GB of addresses before two share one */
 u8 *probe_lo[32], *probe_hi[32]; u64 probe_reach[32], probe_under[32], probe_accesses; int probe_n;      /* a function's buffers, set by call.c */
 static u64 now(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }     /* its own time, so a busy Mac doesn't cut it short */
 void probe_report(void) {
   if (atomic_exchange(&over, 1)) for (;;) pause();        /* another thread is printing, and ends the program when it has */
   int n = atomic_load(&count);
   if (n > 64) n = 64;
-  printf("\n@perf image %llu\n", (u64)_dyld_get_image_vmaddr_slide(0));
+  printf("\n@perf touched %llu\n@perf image %llu\n", (u64)touched << LINE, (u64)_dyld_get_image_vmaddr_slide(0));
   for (int i = 0; i < n; i++) for (int k = 0; all[i] && k < PCS; k++) {
     Place *p = &all[i]->p[k];
     if (p->pc) printf("@perf place %d %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu %llu\n", i, p->pc, p->n, p->l1, p->l2, p->false_, p->true_, p->forward, p->writes, p->atomics, p->bytes, p->seq);
@@ -116,7 +117,7 @@ static __attribute__((noinline)) void look(u64 a, int size, int write, int atomi
   int id = t->id & 31;
   u32 o = (u32)line * 2654435761u >> 14;
   Bits bits = (((Bits)1 << size) - 1) << (a & 127);
-  if (own[o].line != line) { own[o].line = line; own[o].valid = 1u << id; memset(own[o].used, 0, sizeof own[o].used); own[o].writer = write ? id : -1; own[o].held = 1u << id; own[o].contested = 0; }
+  if (own[o].line != line) { u64 bit = 1ull << (line & 63); if (!(atomic_fetch_or(&met[line >> 6 & ((1 << 20) - 1)], bit) & bit)) touched++; own[o].line = line; own[o].valid = 1u << id; memset(own[o].used, 0, sizeof own[o].used); own[o].writer = write ? id : -1; own[o].held = 1u << id; own[o].contested = 0; }
   else {
     int lost = !(own[o].valid >> id & 1), w = own[o].writer;
     /* A line that a thread had, lost to another's write and wants back is contested. From then on each use of it may have to fetch it from

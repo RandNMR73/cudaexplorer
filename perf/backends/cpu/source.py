@@ -12,11 +12,13 @@ import re
 import shlex
 import signal
 import subprocess
+import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 CPP = (".cc", ".cpp", ".cxx", ".mm")
@@ -77,12 +79,16 @@ class Subject:
     range: int = 1
     bytes: int = 0              # what one call reaches
     sized: bool = False         # lengths were picked here, to fit in the first cache
+    within: bool = False        # the function is explained inside the file's own program, as that calls it
+    symbol: str = ""            # its name in the machine code
+    kept_out: bool = False      # the compiler would have merged it into its callers
+    instead: str = ""           # why its inputs are made up although the file has a program
     notes: list = field(default_factory=list)       # about its flags, for the caveats
 
     @property
     def alone(self):
-        """A function that is called on its own, not inside its program's run (`within`, where a Subject has it)."""
-        return bool(self.function) and not getattr(self, "within", False)
+        """A function that is called on its own, not inside its program's run (`within`)."""
+        return bool(self.function) and not self.within
 
     @property
     def digest(self):
@@ -167,17 +173,23 @@ def _plain(t, path, compiler, flags):
     return t
 
 
-def signature(path, function, compiler, flags):
+def declared(path, function, compiler, flags):
+    """The function's own declaration, with its body, as Clang describes it."""
     found = [d for d in ast(path, compiler, flags, function)]
     if not found:
         raise Refused(f"There is no function called {function} in {path.name}.")
     if any(d["kind"] == "FunctionTemplateDecl" for d in found):
         raise Refused(f"{function} is a template. Name an ordinary function that uses it.")
-    if any(d["kind"] == "CXXMethodDecl" for d in found):
-        raise Refused(f"{function} belongs to a class. Give a free function, or a file with a main.")
     d = next((x for x in found if any(y.get("kind") == "CompoundStmt" for y in x.get("inner") or [])), None)
     if d is None:
         raise Refused(f"{function} has no body in {path.name}.")
+    return d
+
+
+def signature(path, function, compiler, flags):
+    d = declared(path, function, compiler, flags)
+    if d["kind"] == "CXXMethodDecl":
+        raise Refused(f"{function} belongs to a class. Give a free function, or a file with a main.")
     parms = [x for x in d.get("inner") or [] if x.get("kind") == "ParmVarDecl"]
     bounds = set()                                  # whole-number arguments that decide how long a loop runs
     for x in _walk(d):
@@ -323,19 +335,24 @@ def build(s: Subject, tmp: Path, chip, probe=True) -> Built:
     tmp = Path(tmp).resolve()
     h = helpers(chip["l1_kb"], chip["l2_kb"])
     where = [f"-I{s.path.parent}"]
-    if s.function:
+    alone = s.function and not s.within
+    if alone:
         src = tmp / f"adapter{'.cpp' if s.compiler == 'clang++' else '.c'}"
         src.write_text(adapter(s))
     else:
         src = s.path
     base = [s.compiler, *s.flags, *where, "-gline-tables-only", "-w"]
+    merged = None
+    if s.within:                                    # as code of its own, so that its time can be told from its callers'
+        merged = [*base, "-Rpass=inline", "-c", src, "-o", tmp / "merged.o"]
+        base += ["-mllvm", f"-force-attribute={s.symbol}:noinline"]
     (tmp / "shim.dylib").write_bytes((h / "shim.dylib").read_bytes())
 
     def plain():
         code, _, err = call([*base, "-Rpass=loop-vectorize", "-Rpass-missed=loop-vectorize", "-Rpass-analysis=loop-vectorize", "-c", src, "-o", tmp / "run.o"], cwd=s.path.parent, timeout=60)
         if code != 0:
             raise Refused("It doesn't compile: " + next((x for x in err.splitlines() if "error:" in x), err.strip()[:300]).replace(str(s.path), s.path.name))
-        code, _, bad = call([s.compiler, tmp / "run.o", *([h / "call.o"] if s.function else [tmp / "shim.dylib"]), "-o", tmp / "run"], timeout=60)
+        code, _, bad = call([s.compiler, tmp / "run.o", *([h / "call.o"] if alone else [tmp / "shim.dylib"]), "-o", tmp / "run"], timeout=60)
         if code != 0:
             raise Refused("It doesn't link by itself: " + bad.strip().splitlines()[0][:300] if bad.strip() else "It doesn't link by itself.")
         call(["/usr/bin/dsymutil", tmp / "run", "-o", tmp / "run.dSYM"], timeout=60)
@@ -344,7 +361,7 @@ def build(s: Subject, tmp: Path, chip, probe=True) -> Built:
     def watched(name="probe", *more):
         code, _, _ = call([*base, "-fsanitize=thread", "-fno-vectorize", "-fno-slp-vectorize", "-mllvm", "-tsan-instrument-read-before-write=1", *more, "-c", src, "-o", tmp / f"{name}.o"], cwd=s.path.parent, timeout=60)
         if code == 0:
-            code, _, _ = call([s.compiler, tmp / f"{name}.o", h / "probe.o", *([h / "callprobe.o"] if s.function else []), "-o", tmp / name], timeout=60)
+            code, _, _ = call([s.compiler, tmp / f"{name}.o", h / "probe.o", *([h / "callprobe.o"] if alone else []), "-o", tmp / name], timeout=60)
         if code == 0:
             call(["/usr/bin/dsymutil", tmp / name, "-o", tmp / f"{name}.dSYM"], timeout=60)
         return code == 0
@@ -361,9 +378,12 @@ def build(s: Subject, tmp: Path, chip, probe=True) -> Built:
         keep = {at[i][1] for a, f, n, end in table.rows if not end and (Path(f).name, n) in lines and (i := bisect.bisect_right(at, (a, "\uffff")) - 1) >= 0}
         (tmp / "others.txt").write_text("".join(f"fun:{x.removeprefix('_')}\n" for x in sorted(own - keep)))
         return tmp / "focus" if keep and watched("focus", "-fno-inline", f"-fsanitize-ignorelist={tmp / 'others.txt'}") else None
-    with ThreadPoolExecutor(2) as ex:
+    with ThreadPoolExecutor(3) as ex:
         a, b = ex.submit(plain), ex.submit(watched) if probe else None
+        c = ex.submit(call, merged, s.path.parent, 60) if merged else None
         remarks, ok = a.result(), bool(b and b.result())
+        if c:
+            s.kept_out = bool(re.search(rf"remark: '([\w:~]*::)?{re.escape(s.function)}(\([^']*\))?' inlined into", c.result()[2]))
     return Built(tmp, tmp / "run", tmp / "probe" if ok else None, remarks, s, focus)
 
 
@@ -391,7 +411,7 @@ def failure(b, code, out, err) -> str:
     s, number = b.about, -code if code < 0 else code - 128 if code > 128 else 0
     how = SIGNALS.get(number) or (f"It ended with signal {number}." if number else f"It ended with an error, code {code}.")
     said = [x.strip() for x in (err.strip() or "\n".join(x for x in out.splitlines() if not x.startswith("@perf "))).splitlines() if x.strip()][-3:]
-    name = s and (s.function or s.path.name)
+    name = s and (s.function if s.alone else s.path.name)
     text = f"{name} failed, so there is nothing to explain. {how}" if name else how
     if said:
         text += f" The last it said: {' / '.join(said)[:400]}"
@@ -502,7 +522,8 @@ def choose_inputs(s: Subject, b: Built, given: dict, chip):
             p.value = max(1, -(-r // p.size))
     if bufs:
         s.made_up.append("the contents of " + ", ".join(p.name for p in bufs))
-    s.bytes = sum(reached)
+    m = re.search(r"^@perf touched (\d+)", out, re.M)      # with what it reaches by itself, such as a table of the file's own
+    s.bytes = max(sum(reached), int(m[1]) if m else 0)
     return out
 
 
@@ -554,7 +575,9 @@ class Lines:
         return (Path(self.rows[i][1]).name, self.rows[i][2]) if self.rows[i][2] else None
 
 
-def subject(request) -> Subject:
+def subject(request, alone=False) -> Subject:
+    """What was asked for. A function of a file that has a main is explained in that program's own run, with the arguments and data it really
+    gets, unless inputs were given or `alone` says that this didn't work."""
     path = Path(request.path).resolve()
     if not path.is_file():
         raise Refused(f"There is no file {path}.")
@@ -563,12 +586,31 @@ def subject(request) -> Subject:
     s = Subject(path, request.function, flags, notes=notes)
     if s.function == "main":
         s.function = None
+    elif s.function and not alone and not request.inputs:
+        s.within = "main" in functions(path, s.compiler, flags)
     elif s.function is None:
         got = functions(path, s.compiler, flags)
         if "main" not in got:
             if len(got) != 1:
                 raise Refused(f"Say which function to explain: {', '.join(got) or 'none found'}.")
             s.function = got[0]
-    if s.function:
+    if s.within:
+        s.symbol = declared(path, s.function, s.compiler, flags).get("mangledName", "_" + s.function).removeprefix("_")
+    elif s.function:
         s.params, s.returns, _ = signature(path, s.function, s.compiler, flags)
     return s
+
+
+def called_with(path, function, flags=None) -> str:
+    """What `why` would call this function with when no sizes are given: "real" data, in the program's own run; "nothing", as it takes no arguments;
+    made-up "lengths", which are picked to fit in the first cache; or other made-up "values"."""
+    s = subject(SimpleNamespace(path=path, function=function, inputs={}, options={"flags": flags}))
+    return "real" if s.function is None or s.within else "nothing" if not s.params else "lengths" if any(p.role == "length" for p in s.params) else "values"
+
+
+if __name__ == "__main__":                          # for a page that wants to say it before anything is run
+    import source                                   # flags.py raises that module's Refused, not this one's
+    try:
+        print(source.called_with(*sys.argv[1:4]))
+    except source.Refused as err:
+        sys.exit(str(err))

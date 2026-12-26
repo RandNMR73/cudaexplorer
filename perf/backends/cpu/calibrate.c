@@ -31,6 +31,10 @@ static u64 lat_fdiv(void *a) { double x = 1.5, y = 1.0000001; LOOP(__asm__ volat
 static u64 lat_fdivs(void *a) { float x = 1.5, y = 1.00001f; LOOP(__asm__ volatile(R8("fdiv %s0, %s0, %s1\n") : "+w"(x) : "w"(y));) }
 static u64 lat_fsqrt(void *a) { double x = 1.5; LOOP(__asm__ volatile(R8("fsqrt %d0, %d0\n") : "+w"(x));) }
 static u64 lat_sdiv(void *a) { u64 x = 1ull << 60, y = 1; LOOP(__asm__ volatile(R8("sdiv %0, %0, %1\n") : "+r"(x) : "r"(y));) }
+/* one value a turn that goes through memory: at times the core hands it over without any wait */
+static u64 lat_forward_one(void *a) { static u64 m; LOOP(__asm__ volatile("ldr x9, [%0]\nadd x9, x9, #1\nstr x9, [%0]\n" :: "r"(&m) : "x9", "memory");) }
+/* four locked additions to four lines: how soon the next can start */
+static u64 thr_atomic(void *a) { static u64 m[64] __attribute__((aligned(128))); LOOP(for (int k = 0; k < 4; k++) atomic_fetch_add_explicit((_Atomic u64 *)&m[k * 16], 1, memory_order_relaxed);) }
 static u64 lat_forward(void *a) { static u64 m; LOOP(__asm__ volatile(R8("ldr x9, [%0]\nadd x9, x9, #1\nstr x9, [%0]\n") :: "r"(&m) : "x9", "memory");) }
 /* throughput: eight independent operations an iteration */
 static u64 thr_add(void *a) { LOOP(A("add x9,x1,#1\nadd x10,x1,#1\nadd x11,x1,#1\nadd x12,x1,#1\nadd x13,x1,#1\nadd x14,x1,#1\nadd x15,x1,#1\nadd x16,x1,#1\n") __asm__ volatile("" ::: "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16");) }
@@ -40,6 +44,8 @@ static u64 thr_vfadd(void *a) { LOOP(__asm__ volatile(V8("fadd", "4s") ::: VC);)
 static u64 thr_vfdiv(void *a) { LOOP(__asm__ volatile("fmov v16.4s,#1.5\nfmov v17.4s,#1.25\n" V8("fdiv", "4s") ::: VC, "v16", "v17");) }
 static u64 thr_load(void *a) { LOOP(__asm__ volatile("ldr q0,[%0]\nldr q1,[%0,#16]\nldr q2,[%0,#32]\nldr q3,[%0,#48]\nldr q4,[%0,#64]\nldr q5,[%0,#80]\nldr q6,[%0,#96]\nldr q7,[%0,#112]\n" :: "r"(a) : VC);) }
 static u64 thr_store(void *a) { LOOP(__asm__ volatile("str q0,[%0]\nstr q0,[%0,#16]\nstr q0,[%0,#32]\nstr q0,[%0,#48]\nstr q0,[%0,#64]\nstr q0,[%0,#80]\nstr q0,[%0,#96]\nstr q0,[%0,#112]\n" :: "r"(a) : "memory");) }
+/* eight loads and four stores: each kind has units of its own, but they share the ones that work out addresses */
+static u64 thr_both(void *a) { LOOP(__asm__ volatile("ldr q0,[%0]\nstr q16,[%0,#2048]\nldr q1,[%0,#16]\nldr q2,[%0,#32]\nstr q17,[%0,#2064]\nldr q3,[%0,#48]\nldr q4,[%0,#64]\nstr q18,[%0,#2080]\nldr q5,[%0,#80]\nldr q6,[%0,#96]\nstr q19,[%0,#2096]\nldr q7,[%0,#112]\n" :: "r"(a) : VC, "memory");) }
 static u64 thr_nop(void *a) { LOOP(__asm__ volatile(R8("nop\nnop\nnop\nnop\n"));) }
 static u64 thr_sdiv(void *a) { LOOP(__asm__ volatile("mov x1,#7777\nmov x2,#7\nsdiv x9,x1,x2\nsdiv x10,x1,x2\nsdiv x11,x1,x2\nsdiv x12,x1,x2\nsdiv x13,x1,x2\nsdiv x14,x1,x2\nsdiv x15,x1,x2\nsdiv x16,x1,x2\n" ::: "x1", "x2", "x9", "x10", "x11", "x12", "x13", "x14", "x15", "x16");) }
 /* one conditional branch an iteration, on a fresh random bit or on a constant one; the same instructions otherwise */
@@ -122,6 +128,25 @@ static void go(const char *name, u64 (*f)(void *), void **args, int n) {
   for (int i = 0; i < n; i++) { j[i] = (Job){name, f, args ? args[i] : 0}; pthread_create(&t[i], 0, start, &j[i]); }
   for (int i = 0; i < n; i++) pthread_join(t[i], 0);
 }
+/* the same chase in tries of a tenth of a millisecond, on a performance core throughout. Only the quickest is printed: in a longer one, another program's
+   work or an interrupt has pushed some of the lines out */
+static void *tries(void *v) {
+  Job *j = v; u64 *p = j->arg, best[2] = {0}, a[4], b[4], end = now() + (u64)(ms_ * 1e6); enum { TURNS = 80000 };
+  pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+  do {
+    thread_selfcounts(2, a, sizeof a);
+    for (int i = 0; i < TURNS; i++) { p = (u64 *)(*p ^ KEY); __asm__ volatile("" : "+r"(p)); }
+    thread_selfcounts(2, b, sizeof b);
+    if (b[2] == a[2] && (!best[1] || b[1] - a[1] < best[1])) { best[0] = b[0] - a[0]; best[1] = b[1] - a[1]; }
+  } while (now() < end);
+  uint64_t tid; pthread_threadid_np(0, &tid);
+  if (best[1]) printf("P %s %llu %llu %llu %llu 0 0\n", j->name, tid, (u64)TURNS, best[0], best[1]);
+  return 0;
+}
+static void quickest(const char *name, void *p) {
+  pthread_t t; Job j = {name, 0, p};
+  pthread_create(&t, 0, tries, &j); pthread_join(t, 0);
+}
 int main(int c, char **v) {
   const char *set = c > 1 ? v[1] : "all"; if (c > 2) ms_ = atof(v[2]);
   int all = !strcmp(set, "all");
@@ -130,14 +155,19 @@ int main(int c, char **v) {
   static char small[4096] __attribute__((aligned(16384)));
   SET("core") {
     ONE(lat_add, 0) ONE(lat_mul, 0) ONE(lat_fadd, 0) ONE(lat_fmul, 0) ONE(lat_fmadd, 0) ONE(lat_vfadd, 0) ONE(lat_vfmla, 0) ONE(lat_vadd, 0)
-    ONE(lat_fdiv, 0) ONE(lat_fdivs, 0) ONE(lat_fsqrt, 0) ONE(lat_sdiv, 0) ONE(lat_forward, 0)
-    ONE(thr_add, 0) ONE(thr_vfadd, 0) ONE(thr_vfdiv, 0) ONE(thr_load, small) ONE(thr_store, small) ONE(thr_nop, 0) ONE(thr_sdiv, 0)
+    ONE(lat_fdiv, 0) ONE(lat_fdivs, 0) ONE(lat_fsqrt, 0) ONE(lat_sdiv, 0) ONE(lat_forward, 0) ONE(lat_forward_one, 0) ONE(thr_atomic, 0)
+    ONE(thr_add, 0) ONE(thr_vfadd, 0) ONE(thr_vfdiv, 0) ONE(thr_load, small) ONE(thr_store, small) ONE(thr_both, small) ONE(thr_nop, 0) ONE(thr_sdiv, 0)
     ONE(br_random, 0) ONE(br_steady, 0) ONE(lock_alone, small)
+  }
+  /* small enough for the first cache whatever the pages: only the look-up differs */
+  SET("near") {
+    static const struct { const char *name; size_t lines, step; } k[] = {{"near_lines", 512, 128}, {"near_pages", 400, 16384}};
+    for (size_t i = 0; i < sizeof k / sizeof *k; i++) { void *p = chase_make(k[i].lines, k[i].step); quickest(k[i].name, p); }
   }
   SET("memory") {
     static const struct { const char *name; size_t bytes, step; } k[] = {
       {"chase_64K", 64 << 10, 128}, {"chase_1M", 1 << 20, 128}, {"chase_2M", 2 << 20, 128}, {"chase_4M", 4 << 20, 128}, {"chase_8M", 8 << 20, 128}, {"chase_64M", 64 << 20, 128},
-      {"pages_64", 64 * 16384, 16384}, {"pages_1000", 1000 * 16384, 16384}, {"pages_2500", 2500 * 16384, 16384}, {"pages_8000", 8000 * 16384, 16384}};
+      {"pages_2500", 2500 * 16384, 16384}, {"pages_8000", 8000 * 16384, 16384}};
     for (size_t i = 0; i < sizeof k / sizeof *k; i++) { void *p = chase_make(k[i].bytes / k[i].step, k[i].step); go(k[i].name, chase, &p, 1); }
     static const struct { const char *name; size_t bytes; } s[] = {{"64K", 64 << 10}, {"4M", 4 << 20}, {"128M", 128 << 20}};
     static char nm[6][32];

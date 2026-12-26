@@ -50,6 +50,8 @@ on each side it says faster or slower only when the slowest of one side beats th
 
 **What to try** puts doing less before doing it faster. For Python, [less.py](../perf/whole/less.py) reads the hot line for a search through a list with `in` inside a loop, text that grows
 with `+=`, `pop(0)` or `insert(0, ...)`, and sorting again each time round a loop. What the source can't prove, such as whether a name holds a list, is said as an if.
+Doing it has to leave the program's results as they are: a list that grows in the loop gets a set beside it that grows too, and where the source shows that
+the change would alter a result, nothing is said. A test applies each piece of advice to a small program and compares what both return.
 
 `profiler/profile_view.py` works out what is shown, `profile_run.py` starts and stops programs, `profile_api.py` has the calls. `python3 profiler/tests/test_profile.py` tests
 the sums, what isn't known, and who may start a program.
