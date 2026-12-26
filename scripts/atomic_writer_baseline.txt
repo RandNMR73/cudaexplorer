@@ -19,6 +19,9 @@ job/job_part.py::write  # it also runs where the recording is, and the explorers
 launch/launch_api.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 layout/layout_api.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 layout/layout_run.py::tools  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/always/recorder.py::build  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/always/recorder.py::record  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/always/store.py::Store.give  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 perf/attempts.py::write  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 perf/backends/cpu/collect.py::package  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 perf/backends/cpu/source.py::helpers  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
@@ -29,9 +32,13 @@ perf/backends/rtl/explain.py::run  # the explorers import nothing of the studio'
 perf/backends/rtl/forms.py::lowered  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 perf/backends/rtl/waves.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 perf/cli.py::write_new  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/gains.py::save  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+perf/whole/causal.py::build  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 perf/whole/explain.py::build  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 perf/whole/planted/server.py::main  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 perf/whole/recorder.py::package  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+roofline/measure_mac.py::main  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+roofline/roofline_api.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 sass-isa/tools/isa_forms.py::build  # a step inside the build's own staging: it rewrites the temp index into a second temp file and renames that back over the first temp, and the finished index is published later
 sass-isa/tools/stall/artifact_io.py::dump_pickle_atomic  # it cannot import rsi_core. studio/cloud/app.py _install_bundle runs bundle_pins.py --install from /opt/kg/stalltool, a copy of tools/stall with no rsi_core link (the image build step has no rsi_core on its path), and ...
 sass-isa/tools/stall/bundle_pins.py::write_stamp  # it cannot import rsi_core, because the image build runs bundle_pins.py --check --stamp from /opt/kg/stalltool

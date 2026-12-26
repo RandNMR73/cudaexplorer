@@ -65,6 +65,7 @@ NOT_SCANS: dict = {
     "explorer_tests/test_pages.py::Pages::test_a_box_on_a_page_has_room_round_its_words": EXPLORERS,
     "isa/tests/test_isa.py::Neutral::test_the_shared_files_name_no_hardware": EXPLORERS,
     "perf/tests/test_front.py::NeutralTest::test_the_front_names_no_hardware": EXPLORERS,
+    "perf/whole/tests/test_window.py::Window::test_planted": "it copies its planted programs to a folder of its own and runs them there; no code of the tree is checked",
     "perf/tests/test_paste.py::Written::test_every_command_in_our_texts_names_a_script_and_a_verb_that_exist": EXPLORERS,
 }
 
