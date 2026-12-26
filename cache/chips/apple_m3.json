@@ -192,14 +192,16 @@
    "count": {
     "value": 4,
     "unit": "",
-    "kind": "documented",
-    "source": "sysctl hw.perflevel0.physicalcpu"
+    "kind": "modelled",
+    "source": "sysctl hw.perflevel0.physicalcpu",
+    "note": "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
-    "kind": "documented",
-    "source": "each core translates for itself"
+    "kind": "modelled",
+    "source": "sysctl hw.perflevel0.physicalcpu",
+    "note": "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses."
    },
    "line": {
     "value": 16384,
@@ -241,14 +243,16 @@
    "count": {
     "value": 4,
     "unit": "",
-    "kind": "documented",
-    "source": "sysctl hw.perflevel0.physicalcpu"
+    "kind": "modelled",
+    "source": "sysctl hw.perflevel0.physicalcpu",
+    "note": "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses. On the M1 one author suspects that the whole cluster shares its second one."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
-    "kind": "documented",
-    "source": "each core translates for itself"
+    "kind": "modelled",
+    "source": "sysctl hw.perflevel0.physicalcpu",
+    "note": "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses. On the M1 one author suspects that the whole cluster shares its second one."
    },
    "line": {
     "value": 16384,
@@ -455,14 +459,16 @@
    "count": {
     "value": 4,
     "unit": "",
-    "kind": "documented",
-    "source": "sysctl hw.perflevel1.physicalcpu"
+    "kind": "modelled",
+    "source": "sysctl hw.perflevel1.physicalcpu",
+    "note": "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
-    "kind": "documented",
-    "source": "each core translates for itself"
+    "kind": "modelled",
+    "source": "sysctl hw.perflevel1.physicalcpu",
+    "note": "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses."
    },
    "line": {
     "value": 16384,
@@ -504,14 +510,16 @@
    "count": {
     "value": 4,
     "unit": "",
-    "kind": "documented",
-    "source": "sysctl hw.perflevel1.physicalcpu"
+    "kind": "modelled",
+    "source": "sysctl hw.perflevel1.physicalcpu",
+    "note": "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses. On the M1 one author suspects that the whole cluster shares its second one."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
-    "kind": "documented",
-    "source": "each core translates for itself"
+    "kind": "modelled",
+    "source": "sysctl hw.perflevel1.physicalcpu",
+    "note": "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses. On the M1 one author suspects that the whole cluster shares its second one."
    },
    "line": {
     "value": 16384,

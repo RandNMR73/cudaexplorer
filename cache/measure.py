@@ -171,11 +171,14 @@ def write():
         memory.append(l2_)
         memory.append({"id": f"{k}_l1i", "name": "L1 instructions", "kind": "cache", "holds": "instructions", "next": f"{k}_l2", "count": doc("physicalcpu", ""), "size": doc("l1icachesize"), "line": line, "about": "Holds the program's code; its data never goes in."})
         page_ = documented(int(sysctl("hw.pagesize")), "bytes", "sysctl hw.pagesize")
-        t1 = {"id": f"{k}_tlb1", "name": "First TLB", "kind": "tlb", "next": f"{k}_tlb2", "for": f"{k}_l1d", "count": doc("physicalcpu", ""), "shared_by": documented(1, "core", "each core translates for itself"), "line": page_,
+        def own(more, cores=f"sysctl hw.perflevel{level}.physicalcpu"):          # macOS counts the cores, and nothing says whose the TLBs are
+            why = "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses." + more
+            return {"count": {**documented(ctl("physicalcpu"), "", cores, why), "kind": "modelled"}, "shared_by": {**documented(1, "core", cores, why), "kind": "modelled"}}
+        t1 = {"id": f"{k}_tlb1", "name": "First TLB", "kind": "tlb", "next": f"{k}_tlb2", "for": f"{k}_l1d", **own(""), "line": page_,
               "size": measured(fit, "pages", "pages", [fit, spill - 1], f"{fit} pages show no extra cost and {spill} do."), "about": "Where a page is in memory, for the pages used last."}
         after = min(v[0] for n, v in pages.items() if n > spill)
         t1["latency"] = measured(round(after - base, 1), "cycles more when it misses", "pages", [round(after - base, 1), round(after - base, 1)])
-        t2 = {"id": f"{k}_tlb2", "name": "Second TLB", "kind": "tlb", "next": None, "count": doc("physicalcpu", ""), "shared_by": documented(1, "core", "each core translates for itself"), "line": page_, "about": "Asked when the first one doesn't have the page. After it the core has to look in memory."}
+        t2 = {"id": f"{k}_tlb2", "name": "Second TLB", "kind": "tlb", "next": None, **own(" On the M1 one author suspects that the whole cluster shares its second one."), "line": page_, "about": "Asked when the first one doesn't have the page. After it the core has to look in memory."}
         if tlb2:
             t2["size"] = {"value": tlb2[0], "unit": "pages", "kind": "measured", "source": "python3 explorer.py ask 'ldr x0, [x1, x0]' (the instruction atlas's measurement)", "spread": tlb2[1], "when": "2026-12-23", "on": name, "note": f"Seen here too: {max(second)} pages still fit." if second else ""}
         memory += [t1, t2]
