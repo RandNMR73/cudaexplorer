@@ -99,17 +99,27 @@ def plan(body, rows, run_by=None) -> dict:
     if not row:
         raise Refused("Choose the hardware the program runs on.")
     how = body.get("how", "once")
-    if how not in ("once", "twice", "recorded"):
+    if how not in ("once", "twice", "recorded", "window"):
         raise Refused("Choose how often to run it.")
     if how == "recorded" and not any(t["id"] == "recorded" for t in row["targets"]):
         raise Refused(f"{row['title']} has no recording by the kernel.")
+    if how == "window":
+        if not row.get("window"):
+            raise Refused(f"{row['title']} can't record a part of a run yet.")
+        try:
+            first, last = float(body.get("from")), float(body.get("to"))
+        except (TypeError, ValueError):
+            raise Refused("Give the two times of the part to record, in seconds after the start.") from None
+        if not 0 <= first < last <= 1e6 or not 0.1 <= last - first <= 300:
+            raise Refused("The part to record must end after it begins and be at most 300 seconds long.")
     if got[0].startswith("~"):
         got[0] = os.path.expanduser(got[0])
     program = found(got[0], folder)
-    once = how == "once"
+    once, stop = how == "once", how == "window" and body.get("stop") is True
     if once and not row["once"] and not row["cost"]:
         raise Refused(f"{row['title']} doesn't promise to start a program only once.")
-    argv = ["why", "--on", row["name"], *(["--once"] if once and row["once"] else []), *(["--target", "recorded"] if how == "recorded" else []), "--run", *got]
+    argv = ["why", "--on", row["name"], *(["--once"] if once and row["once"] else []), *(["--target", "recorded"] if how == "recorded" else []),
+            *(["--window", f"{first:g}:{last:g}"] if how == "window" else []), *(["--stop-after"] if stop else []), "--run", *got]
     notes = []
     if any(c in w for w in got[1:] for c in "*$`"):
         notes.append("No shell reads this: *, $ and ` reach the program as they are.")
@@ -122,7 +132,8 @@ def plan(body, rows, run_by=None) -> dict:
         why = f"{row['title']} can't run here: {row['why']} {row['setup']}".strip()
     return {"program": program, "shown": shlex.join(got), "folder": str(folder), "argv": argv, "notes": notes, "why": why, "free": not why,
             "terminal": f"cd {shlex.quote(str(folder))} && python3 {shlex.quote(str(CLI.parents[1] / 'explorer.py'))} {shlex.join(argv)}",
-            "times": "once" if once or row["runs"] == 1 else "twice" if how == "twice" else "twice, or three times if the recording fails"}
+            "times": f"once, records it from {first:g} to {last:g} seconds after the start and then {'stops it' if stop else 'lets it run to its end'}" if how == "window" else
+            "once" if once or row["runs"] == 1 else "twice" if how == "twice" else "twice, or three times if the recording fails"}
 
 
 def plan_function(file, function, sizes, rows, since, flags=None) -> dict:

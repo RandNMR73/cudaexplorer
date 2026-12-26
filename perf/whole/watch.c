@@ -45,6 +45,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "python.h"
+
 #define KINDS(X) X(read) X(write) X(pread) X(pwrite) X(readv) X(writev) X(recv) X(send) X(connect) X(accept) X(poll) X(select) X(kevent) \
     X(getaddrinfo) X(open) X(close) X(stat) X(access) X(lseek) X(unlink) X(rename) X(mkdir) X(readdir) X(truncate) X(fsync) X(fullfsync) \
     X(barrierfsync) X(fcntl) X(ioctl) X(mmap) X(munmap) X(madvise) X(mprotect) X(msync) X(sleep) X(yield) X(mutex) X(cond) X(join) X(rwlock) \
@@ -105,12 +107,14 @@ static char folder[1024];
 static _Atomic uint32_t waiting_on[4096];       // how many threads wait at an address, so that a wake is written only when it matters
 static _Atomic uint32_t fds[8192];              // our number for what a descriptor is now; 0 is not known yet
 static uint8_t fd_kind[8192];
+static uintptr_t main_self;
+static uint64_t from, until, main_tid;          // with a window: nothing is recorded before `from` or after `until`. 0 is no window
+static volatile int waiting;                    // the window hasn't opened yet
 static uint64_t born, looks;                    // when we were loaded; the thread that looks at the others
 
 static inline uint64_t now(void) { return mach_absolute_time(); }
 static inline uint64_t cpu(void) { return clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID); }
 static inline uint32_t bucket(const void *p) { return (uint32_t)(((uintptr_t)p >> 3) * 2654435761u >> 20) & 4095; }
-static inline uint64_t mix(uint64_t h, uint64_t v) { return (h ^ v) * 0x9E3779B97F4A7C15ull ^ (h >> 29); }
 
 // --- writing ---
 
@@ -177,52 +181,7 @@ static T *me(void) {
     return t;
 }
 
-// --- Python's own stack ---
-
-static void *(*py_this)(void);
-static uint8_t *py_runtime;
-static void *py_code_type;
-#define CODE_HEAD 192               // the part of a code object that is read to tell which it is
 static _Atomic uint64_t codes_gone; // how many code objects memory.h's py_free has seen freed
-static int py;                      // 0 none, 9, 11, 12, 13...
-static uint64_t po_frame, po_prev, po_exec, po_instr, po_file, po_name, po_table, po_first, po_code, po_bytes_size, po_bytes, po_ascii, po_length;
-
-static void python_look(void) {
-    if (py) return;
-    void *(*f)(void) = dlsym(RTLD_DEFAULT, "PyGILState_GetThisThreadState");
-    const char *(*version)(void) = dlsym(RTLD_DEFAULT, "Py_GetVersion");
-    void *type = dlsym(RTLD_DEFAULT, "PyCode_Type");
-    if (!f || !version || !type) return;
-    const char *v = version();
-    int minor = v[0] == '3' && v[1] == '.' ? atoi(v + 2) : 0;
-    py_runtime = dlsym(RTLD_DEFAULT, "_PyRuntime");
-    po_bytes_size = 16; po_bytes = 32; po_ascii = 48; po_length = 16;
-    if (minor >= 13 && minor <= 15 && py_runtime && !memcmp(py_runtime, "xdebugpy", 8)) {     // Python says itself where its fields are
-        uint64_t *o = (uint64_t *)py_runtime;
-        static const uint8_t at[3][12] = {{23, 29, 30, 31, 35, 37, 38, 39, 43, 66, 70, 69}, {26, 32, 33, 34, 40, 42, 43, 44, 48, 76, 80, 79},
-                                          {26, 40, 41, 42, 48, 50, 51, 52, 56, 88, 92, 91}};
-        const uint8_t *k = at[minor - 13];
-        if (o[2]) return;           // no interpreter lock: another layout
-        po_frame = o[k[0]]; po_prev = o[k[1]]; po_exec = o[k[2]]; po_instr = o[k[3]]; po_file = o[k[4]]; po_name = o[k[5]]; po_table = o[k[6]];
-        po_first = o[k[7]]; po_code = o[k[8]]; po_bytes = o[k[9]]; po_ascii = o[k[10]]; po_length = o[k[11]];
-        if (po_frame > 4096 || po_exec > 256 || po_instr > 256 || po_code > 4096 || po_file > 1024) return;
-    } else if (minor == 11) {
-        po_frame = 56; po_prev = 48; po_exec = 32; po_instr = 56; po_file = 112; po_name = 128; po_table = 136; po_first = 72; po_code = 184;
-    } else if (minor == 9) {
-        po_frame = 24; po_prev = 24; po_exec = 32; po_instr = 104; po_file = 104; po_name = 112; po_table = 120; po_first = 40; po_code = 0;
-    } else return;
-    if (po_file > CODE_HEAD - 8 || po_name > CODE_HEAD - 8 || po_table > CODE_HEAD - 8 || po_first > CODE_HEAD - 8) return;
-    py_code_type = type;
-    py_this = f;
-    __sync_synchronize();
-    py = minor;
-}
-
-static int peek(uintptr_t a, void *to, size_t n) {
-    vm_size_t got = 0;
-    return a > 4096 && vm_read_overwrite(mach_task_self(), a, n, (vm_address_t)to, &got) == 0 && got == n;
-}
-static inline uintptr_t word(uintptr_t a) { return *(uintptr_t *)a; }
 
 static void code_out(T *t, uint64_t id, uintptr_t code) {
     uint32_t h = (uint32_t)(id >> 7) | 1;
@@ -232,35 +191,9 @@ static void code_out(T *t, uint64_t id, uintptr_t code) {
         if (!*s || i == 7) { *s = h; break; }
     }
     uint8_t buf[CHUNK / 2];
-    size_t n = 0;
     uint64_t len[3];
-    uintptr_t part[3] = {word(code + po_file), word(code + po_name), word(code + po_table)};
-    for (int i = 0; i < 3; i++) {
-        len[i] = 0;
-        if (!part[i]) continue;
-        uint64_t l = word(part[i] + (i < 2 ? po_length : po_bytes_size));
-        const uint8_t *s = (uint8_t *)part[i] + (i < 2 ? po_ascii : po_bytes);
-        if (l > sizeof buf - n) l = i < 2 ? 0 : sizeof buf - n;
-        memcpy(buf + n, s, l);
-        len[i] = l;
-        n += l;
-    }
+    size_t n = code_text(code, buf, sizeof buf, len);
     PUTS(t, R_CODE, buf, n, id, *(int32_t *)(code + po_first), len[0], len[1], len[2], py);
-}
-
-// Which code this is. Its address isn't enough: when a module has been imported its code is freed, and the next one can lie in the same place and begin at line 1
-// too, with its file's name and its tables where the last ones were. So the name's text counts as well, and what the code is made of. Neither changes while it lives.
-static uint64_t code_id(uintptr_t code, uintptr_t head, int safe) {
-    uint64_t id = mix(code, *(int32_t *)(head + po_first)), n = 0, text[64];
-    for (int at = 16; at < 48; at += 8) id = mix(id, word(head + at));
-    id = mix(mix(id, word(head + po_name)), word(head + po_table));
-    uintptr_t file = word(head + po_file);
-    if (!file || (safe ? !peek(file + po_length, &n, 8) : (n = word(file + po_length), 0))) return id;
-    size_t most = n < sizeof text ? n : sizeof text;            // of a long path the end, which is what differs
-    text[most / 8 < 64 ? most / 8 : 63] = 0;
-    if (safe ? !peek(file + po_ascii + n - most, text, most) : (memcpy(text, (void *)(file + po_ascii + n - most), most), 0)) return id;
-    for (size_t i = 0; i < (most + 7) / 8; i++) id = mix(id, text[i]);
-    return mix(id, n);
 }
 
 // The innermost Python frames of a thread as pairs (code, place in it). `safe` reads another thread's memory through the kernel.
@@ -478,6 +411,7 @@ static inline T *in(void) {
 static void out(T *t, int kind, uint64_t t0, uint64_t a, uint64_t b, uint64_t bytes, int failed, int why, int each, void *frame) {
     int e = errno;
     uint64_t t1 = now();
+    if (!on) { t->busy = 0; return; }               // the window ended while it was in the call
     t->named++;
     if (t1 - t0 < LONG && !each) small(t, kind, t0, t1, a, bytes, failed, frame, 1);
     else {
@@ -1075,7 +1009,8 @@ static void w__os_log_impl(void *a, void *b, uint8_t c, const char *d, uint8_t *
 // --- looking at every thread ---
 
 #define KNOWN 1024
-static struct { mach_port_t port; uint64_t tid, used; int state; T *t; } known[KNOWN];
+static struct { mach_port_t port; uint64_t tid, used; int state; T *t; uintptr_t self, python; } known[KNOWN];
+static int64_t handle_to_self;
 static int count;
 static mach_port_t looker;
 
@@ -1084,6 +1019,7 @@ static T *of(uint64_t tid) {
     for (uint32_t i = 0; i < n && i < THREADS; i++) if (all[i].used && all[i].tid == tid && all[i].generation == generation) return &all[i];
     return 0;
 }
+static void python_is(uintptr_t self, uintptr_t state) { for (int k = 0; k < count; k++) if (known[k].self == self) known[k].python = state; }
 static void refresh(void) {
     thread_act_array_t list;
     mach_msg_type_number_t n;
@@ -1100,9 +1036,12 @@ static void refresh(void) {
         known[count].used = ~0ull;
         known[count].state = -1;
         known[count].t = 0;
+        known[count].self = id.thread_handle + handle_to_self;
+        known[count].python = 0;
         count++;
     }
     vm_deallocate(mach_task_self(), (vm_address_t)list, n * sizeof *list);
+    if (until) python_threads(main_self, python_is);        // with a window a thread may never call anything of ours
 }
 /* a thread's energy so far in nJ, by macOS's own count: all of it, and on performance cores. libproc's PROC_PIDTHREADCOUNTS isn't in the public headers
    (xnu's proc_info_private.h): where it's missing both stay 0, and the answer has no energy by line. A running thread's count is fresh once it was stopped. */
@@ -1163,6 +1102,8 @@ static void look_at(T *t, int k) {
             if (two[0] <= f) break;
             f = two[0];
         }
+        T by_list = {.python = (void *)known[k].python};
+        if ((!o || !o->python) && known[k].python) o = &by_list;
         if (o) python = python_frames(t, o, w + native, 1);
     }
     uint64_t nj[2];
@@ -1170,6 +1111,16 @@ static void look_at(T *t, int k) {
     thread_resume(known[k].port);
     uint64_t h = stack_out(t, w, native, python);
     PUT(t, R_SAMPLE, at, known[k].tid, x.pth_user_time, x.pth_system_time, x.pth_run_state | (uint64_t)(uint32_t)x.pth_curpri << 32, h, nj[0], nj[1]);
+}
+static void window_end(T *t) {
+    for (int k = count - 1; k >= 0; k--) { known[k].used = ~0ull; look_at(t, k); }          // where every thread is, also one that has waited all along
+    task_out(t);
+    uint64_t at = now(), a = 0, f = 0, n = 0;
+    on = 0;
+    mach_wait_until(at + 48000);                    // whoever was writing has finished
+    for (uint32_t i = 0; i < made && i < THREADS; i++)
+        if (all[i].used && all[i].generation == generation) { a += all[i].allocs; f += all[i].frees; n += all[i].named; if (&all[i] != t) flush(&all[i]); }
+    PUT(t, R_THREAD, at, 4, dropped, at, cpu(), a, f, n);
 }
 static void *look(void *arg) {
     (void)arg;
@@ -1181,6 +1132,9 @@ static void *look(void *arg) {
     if (!t) return 0;
     t->busy = 1;
     looks = t->tid;
+    thread_identifier_info_data_t id;
+    mach_msg_type_number_t c = THREAD_IDENTIFIER_INFO_COUNT;
+    if (!thread_info(looker, THREAD_IDENTIFIER_INFO, (thread_info_t)&id, &c)) handle_to_self = (int64_t)(uintptr_t)pthread_self() - (int64_t)id.thread_handle;
     PUT(t, R_THREAD, now(), 3, 0, (uint64_t)pthread_self(), 0);
     count = 0;
     uint64_t next = now();
@@ -1189,6 +1143,7 @@ static void *look(void *arg) {
         for (int k = count - 1; k >= 0; k--) look_at(t, k);
         if (i % 4 == 0) task_out(t);
         memory_look(t, 0);
+        if (until && now() >= until) { window_end(t); break; }
         next += 48000;              // 2 ms
         uint64_t n = now();
         if (next < n) next = n + 24000;
@@ -1232,7 +1187,7 @@ static void hello(int how) {
     proc_pid_rusage(getpid(), RUSAGE_INFO_V6, (rusage_info_t *)&r);
     char name[1200] = "";
     proc_pidpath(getpid(), name, sizeof name);
-    PUTS(t, R_INFO, name, strlen(name), born, r.ri_proc_start_abstime, getpid(), getppid(), how, t->tid, cpu(), now());
+    PUTS(t, R_INFO, name, strlen(name), born, r.ri_proc_start_abstime, getpid(), getppid(), how, main_tid, cpu(), now());
     snprintf(name, sizeof name, "%llx", (unsigned long long)base);
     PUTS(t, R_NAME, name, strlen(name), LOG_AT);
     if (how != 2) for (int i = 1; i < K_last; i++) PUTS(t, R_NAME, kind_name[i], strlen(kind_name[i]), i);
@@ -1247,7 +1202,16 @@ static void loader(void) {                       // it isn't in its own list of 
         PUTS(me(), R_IMAGE, "/usr/lib/dyld", 13, now(), at, 0);
     }
 }
-static void start_looking(void) {
+static void begin(void);
+// Until the window opens there is one thread that sleeps, and every wrapped call goes straight through.
+static void *wait_for_window(void *arg) {
+    pthread_setname_np("perf-whole");
+    while (now() < from) mach_wait_until(from);
+    waiting = 0;
+    begin();
+    return on ? look(arg) : 0;
+}
+static void start_thread(void *(*f)(void *)) {
     sigset_t most, had;
     sigfillset(&most);
     pthread_sigmask(SIG_SETMASK, &most, &had);
@@ -1255,14 +1219,18 @@ static void start_looking(void) {
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
-    pthread_create(&p, &a, look, 0);
+    pthread_create(&p, &a, f, 0);
     pthread_attr_destroy(&a);
     pthread_sigmask(SIG_SETMASK, &had, 0);
 }
+static void start_looking(void) { start_thread(look); }
 // Until after_fork the child's log is still the parent's, in the same place: what it wrote would land on the parent's records.
 static void before_fork(void) { T *t = on ? me() : 0; if (t) t->forking = 1; }
 static void fork_done(void) { T *t = on ? me() : 0; if (t) t->forking = 0; }
 static void after_fork(void) {
+    pthread_threadid_np(0, &main_tid);
+    main_self = (uintptr_t)pthread_self();
+    if (waiting) { start_thread(wait_for_window); return; }
     if (!on) return;
     on = 0;
     born = now();
@@ -1305,19 +1273,31 @@ __attribute__((constructor)) static void first(void) {
     const char *f = getenv("PERF_WHOLE_DIR");
     if (!f || strlen(f) > 1000) return;
     strlcpy(folder, f, sizeof folder);
+    pthread_threadid_np(0, &main_tid);
+    main_self = (uintptr_t)pthread_self();
+    const char *w = getenv("PERF_WHOLE_WINDOW");    // two times by the Mac's own clock
+    if (w && sscanf(w, "%llu %llu", &from, &until) != 2) from = until = 0;
+    if (until && now() >= until) return;
     all = ours(sizeof(T) * THREADS, 0);
-    if (!all || pthread_key_create(&key, thread_gone) || !open_file()) return;
+    if (!all || pthread_key_create(&key, thread_gone)) return;
     generation = 1;
-    memory_start(0);
+    if (from <= now()) begin();
+    else waiting = 1;
+    pthread_atfork(before_fork, fork_done, after_fork);
+    if (waiting) start_thread(wait_for_window);
+    else if (on) start_looking();
+}
+static void begin(void) {
+    born = now();
+    if (!open_file()) return;
+    if (!until) memory_start(0);                    // what a program held before the window isn't known, so its memory isn't followed there
     on = 1;
     hello(1);
     loader();
     _dyld_register_func_for_add_image(image);
     python_look();
     python_memory();
-    memory_on();
-    pthread_atfork(before_fork, fork_done, after_fork);
-    start_looking();
+    if (!until) memory_on();
 }
 
 #define SWAP(a, b) __attribute__((used, section("__DATA,__interpose"))) static const struct { const void *n, *o; } s_##a = {(const void *)&a, (const void *)&b};

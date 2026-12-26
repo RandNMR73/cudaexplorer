@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" data-key="%KEY%" data-api="/profile/api/" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programs over time</title>
+<link rel="stylesheet" href="studio_tokens.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="profile.css">
+<link rel="stylesheet" href="time.css">
+</head>
+<body>
+<header class="top">
+  <h1>Programs over time</h1>
+  <nav class="kinds" aria-label="Hardware"><a href="/profile/" aria-current="page">Profiler</a><a href="/cpu/">CPU</a><a href="/ide/#p=scratch&amp;t=guest_kernel">GPU</a><a href="/amd/">AMD</a><a href="/tt/">Tenstorrent</a><a href="/rtl/">RTL</a><a href="/chip/">Chip</a><a href="/embedded/">Embedded</a><a href="/timeline/">Timeline</a><a href="/launch/">Launch</a></nav>
+  <span class="grow"></span>
+  <select class="field" id="program" aria-label="Program" hidden></select>
+  <a class="btn" href="./">One answer</a>
+</header>
+<main>
+  <section class="pane" aria-label="Recorded programs">
+    <div class="busy" id="busy" hidden></div>
+    <div class="body" id="answer"><p class="empty">Opening…</p></div>
+  </section>
+</main>
+<script src="shell.js"></script>
+<script src="flame.js"></script>
+<script src="time.js"></script>
+</body>
+</html>

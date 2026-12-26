@@ -1,0 +1,14 @@
+/* Programs over time. The rest is profile.css's and shell.css's. */
+#answer > div > section { padding: 14px 18px 16px; border-bottom: 1px solid var(--border); }
+@media (max-width: 900px) { #answer > div > section { padding: 12px 12px 14px; } }
+.runs svg { display: block; width: 100%; }
+.runs text { font: 11px var(--sans); fill: var(--muted); } .runs text.on { fill: var(--fg); font-weight: 600; }
+.runs line.g { stroke: var(--grid); }
+.runs line.mid { stroke: var(--fg); stroke-width: 2; stroke-linecap: round; }
+.runs circle { fill: var(--s1); stroke: var(--bg); stroke-width: 2; }
+.runs g.col { cursor: pointer; outline: none; } .runs g.col rect { fill: transparent; } .runs g.col:hover rect { fill: var(--chip); } .runs g.col.on rect { fill: var(--hit); }
+.runs g.col:focus-visible rect { stroke: var(--accent); stroke-width: 2; }
+.tools label { display: inline-flex; align-items: center; gap: 6px; }
+#answer h3 { font: 600 12.5px/1.3 var(--sans); margin: 14px 0 4px; }
+.verdict { font: 600 15px/1.4 var(--sans); max-width: 78ch; margin: 8px 0; overflow-wrap: anywhere; }
+.going { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 4px 0; }

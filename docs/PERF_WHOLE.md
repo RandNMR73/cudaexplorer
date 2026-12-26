@@ -12,6 +12,10 @@ should do so whenever it doesn't know.
 | `... why --run python3 train.py` | the answer from the watching library. About three times the program's own time, and a few seconds |
 | `... why --target recorded --run ./server` | adds the kernel's own recording: every switch, interrupt, move between cores and page fault, each with its time. Needs the full Xcode, takes much longer, and only one recording can run on a Mac at a time. If it can't be made the answer comes without it and says so. If it fails halfway the program is run a third time |
 | `... why --once --run ./deploy` | starts the program one time, watched. How long it takes with nothing added is then unknown, so the time given includes this profiler's own cost. The rest of the answer is the same, but `compare` won't set it against an answer from two runs. Not with `--target recorded` |
+| `... why --on cpu --window 60:90 --run ./server` | only the seconds 60 to 90 after the start. Until then the watching library sleeps; memory isn't followed. `--stop-after` ends the program at the end of the window |
+| `... why --on cpu --pid N --for 10` | a program that is running already, through Apple's `sample`: native functions only ([why](PERF_ALWAYS.md#a-program-that-is-running-already)) |
+
+To keep a light recorder in a program for hours and compare versions: [PERF_ALWAYS.md](PERF_ALWAYS.md).
 
 ## The page
 

@@ -1,0 +1,26 @@
+Analysis of sampling planted (pid 100) every 10 milliseconds
+Process:         planted [100]
+Path:            /made/up/planted
+
+Call graph:
+    90 Thread_1   DispatchQueue_1: com.apple.main-thread  (serial)
+    + 90 start  (in dyld) + 6076  [0x184712b98]
+    +   90 main  (in planted) + 156  [0x1047fbddc]  /made/up/planted.c:22
+    +     90 _pthread_join  (in libsystem_pthread.dylib) + 608  [0x184ab606c]
+    +       90 __ulock_wait  (in libsystem_kernel.dylib) + 8  [0x184a739b8]
+    90 Thread_2
+    + 90 thread_start  (in libsystem_pthread.dylib) + 8  [0x184aaeb80]
+    +   90 work(int, char*)  (in planted) + 144  [0x1047fbeb4]  /made/up/planted.c:14
+    +     60 heavy  (in planted) + 40,36  [0x1047fbf40,0x1047fbf3c]  /made/up/planted.c:7
+    +     ! 10 memmove  (in libsystem_platform.dylib) + 8  [0x1]
+    +     20 usleep  (in libsystem_c.dylib) + 68  [0x2]
+    +       20 __semwait_signal  (in libsystem_kernel.dylib) + 8  [0x3]
+    90 Thread_3
+      90 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x4]
+        90 __workq_kernreturn  (in libsystem_kernel.dylib) + 8  [0x5]
+
+Total number in stack (recursive counted multiple, when >=5):
+
+Binary Images:
+       0x1047f8000 -        0x1047fbfff +planted (0) <E92B0854-556A-30C2-8661-53E932835D42> /tmp/*/planted
+       0x18470c000 -        0x1847a7577  dyld (1.0.0 - 1286.10) <E0A6EB9F-57DC-344C-B22F-5C8176284B0A> /usr/lib/dyld

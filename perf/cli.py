@@ -25,6 +25,7 @@ import secrets
 import shlex
 import shutil
 import signal
+import subprocess
 import sys
 import textwrap
 import time
@@ -68,10 +69,10 @@ def hardware(only=None, suffix=None) -> list[dict]:
     """Every backend and whether it can run here. One that is broken is a row with an error. With a suffix, only those that take it are asked."""
     rows = []
     for name in [only] if only else backends.names():
-        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "own_energy": False, "default": False, "flags": False, "languages": [], "asked": [], "depths": []}
+        row = {"name": name, "title": name, "suffixes": [], "ready": False, "why": "", "setup": "", "cost": "", "targets": [], "programs": False, "once": False, "runs": 1, "window": False, "attach": False, "own_energy": False, "default": False, "flags": False, "languages": [], "asked": [], "depths": []}
         try:
             mod = backends.load(name)
-            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), own_energy=bool(getattr(mod, "OWN_ENERGY", False)), default=bool(getattr(mod, "DEFAULT", False)), flags=bool(getattr(mod, "FLAGS", False)), languages=backends.languages(mod), asked=list(getattr(mod, "ASKED", ())))
+            row.update(title=mod.TITLE, suffixes=list(mod.SUFFIXES), programs=bool(getattr(mod, "PROGRAMS", False)), once=bool(getattr(mod, "ONCE", False)), runs=getattr(mod, "RUNS", 1), window=bool(getattr(mod, "WINDOW", False)), attach=bool(getattr(mod, "ATTACH", False)), own_energy=bool(getattr(mod, "OWN_ENERGY", False)), default=bool(getattr(mod, "DEFAULT", False)), flags=bool(getattr(mod, "FLAGS", False)), languages=backends.languages(mod), asked=list(getattr(mod, "ASKED", ())))
             if suffix is not None and suffix not in mod.SUFFIXES:
                 rows.append(row)
                 continue
@@ -150,7 +151,7 @@ def quiet():
         os.close(keep)
 
 
-def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False, keep=True, flags=None, record_anyway=False) -> dict:
+def explain(row, path, function=None, target=None, threads=None, inputs=None, may_spend=False, command=(), once=False, keep=True, window=None, running=None, attach=None, flags=None, record_anyway=False) -> dict:
     """Run a backend and save what it says. `may_spend` is only ever a person's answer to the question in `ask_person`."""
     title = row["title"]
     if flags and (command or not row.get("flags")):
@@ -164,9 +165,13 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         raise Refused(f"{title} has no target {target}. Use --target with one of: {', '.join(map(str, ids)) or 'none'}.")
     if threads is not None and threads < 1:
         raise Refused("--threads needs a number from 1.")
+    if window and not row.get("window"):
+        raise Refused(f"{title} can't record a window of a run yet. Nothing was run.")
+    if attach and not row.get("attach"):
+        raise Refused(f"{title} can't look into a program that is running already.")
     path = Path(path).resolve() if path else None
     before = sha(path) if path else None
-    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={**({"once": True} if once else {}), **({"flags": flags} if flags else {}), **({"record": True} if record_anyway else {})})
+    ask = backends.Request(path=path, function=function, target=target, inputs=dict(inputs or {}), threads=threads, may_spend=may_spend, command=tuple(command), options={**({"once": True} if once else {}), **({"window": tuple(window)} if window else {}), **({"attach": tuple(attach)} if attach else {}), **({"flags": flags} if flags else {}), **({"record": True} if record_anyway else {})})
     try:
         rec = backends.why(ask, row["name"])
         drawn = rec.pop("flame", None)            # kept beside the record: it is large, and few who read an answer need it
@@ -175,7 +180,14 @@ def explain(row, path, function=None, target=None, threads=None, inputs=None, ma
         if isinstance(err, OURS):
             said = f"it failed with {type(err).__name__}: {said}. That is a fault in the tool, not in your file: python3 perf/check.py {row['name']}"
         raise Refused(said if said.startswith(title) else f"{title}: {said}") from err
-    request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {}), **({"flags": flags} if flags else {})}
+    request = {"file": str(path) if path else None, "command": list(command), "folder": str(Path.cwd()) if command else None, "function": function, "target": target, "threads": threads, "inputs": ask.inputs, **({"once": True} if once else {}), **({"flags": flags} if flags else {}), **({"window": list(window)} if window else {}), **({"attached": attach[1]} if attach else {})}
+    if command or path:
+        from always import recorder
+        request.update({k: v for k, v in recorder.version_of(Path.cwd() if command else path.parent).items() if k in ("version", "commit")})
+    if attach:
+        request["command"], request["folder"] = [ask.options.get("program") or str(attach[0])], None         # so that two looks at one program can be compared, whatever its number was
+    if running is not None and ask.options.get("running"):
+        running.append(ask.options["running"])
     for part in ("answer", "caveats", "advice"):
         rec[part] = pasteable(rec[part])
     return save(rec, request, before, drawn) if keep else {"id": None, "when": time.time(), "request": request, "file_sha256": before, "record": rec}
@@ -300,6 +312,9 @@ def shares_of(rec) -> dict:
     return {**out, **({"profiler": ours} if ours else {}), "unexplained": rec["unexplained"] if rec["unexplained"] > 1e-9 else 0.0}          # less is only rounding
 
 
+FIXED = ("length of the window", "time it was watched")         # costs that somebody chose, not the program
+
+
 def compare(a, b) -> dict:
     """What changed from A to B, or Refused when they aren't the same work on the same machine, counted the same way."""
     ra, rb = a["record"], b["record"]
@@ -334,7 +349,10 @@ def compare(a, b) -> dict:
     causes = [{"id": i, "before": shares[0].get(i, 0) * ma["value"], "after": shares[1].get(i, 0) * mb["value"]} for i in shares[0] | shares[1]]
     causes.sort(key=lambda c: -abs(c["after"] - c["before"]))
     notes = ["The cost is a count of instructions, not a time, so it can't say which is faster."] if count else []
-    if lone:
+    fixed = ma["name"].startswith(FIXED)
+    if fixed:
+        notes.append("Each was watched for a fixed time, so its length says nothing about speed. What can differ is how the time was spent.")
+    elif lone:
         notes.append(f"One of them ran only one time, so the noise isn't known. {PROG} optimize times both versions side by side.")
     if ra["target"]["detail"] != rb["target"]["detail"]:
         notes.append(f"The build or machine details differ: {text(ra['target']['detail'])}; then {text(rb['target']['detail'])}.")
@@ -664,6 +682,8 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
     r, ma, mb = d["cost_ratio"], d["before"], d["after"]
     if ma["unit"] == "instructions":
         said = f"Whether {where(b)} is faster isn't known. It ran {times(r['value'])} the instructions." if r["value"] else f"Whether {where(b)} is faster isn't known."
+    elif ma["name"].startswith(FIXED):
+        said = f"How {where(b)} spent the time that was watched, before and after. Which is faster isn't known."
     elif d["verdict"] == "unclear":
         said = f"No clear difference for {where(b)}: " + ("the two runs' spreads overlap." if min(ma["samples"], mb["samples"]) > 1 else f"{times(r['value'])} the cost, from too few runs to know the noise." if r["value"] else "the cost is too small.")
     else:
@@ -682,10 +702,26 @@ def compare_text(d, a, b, bold=lambda s: s) -> str:
                      + [f"Compared {a['id']} with {b['id']}."])
 
 
-def history_rows(path=None, limit=20) -> list[dict]:
+def found(path=None, labels=None, **how):
+    """The saved answers that fit, the newest first. With a search it comes from the history's index (perf/always/store.py)."""
+    if not any(how.values()) and not labels:
+        yield from saved(path)
+        return
+    from always import store
+    if labels:                      # only recorded runs have those
+        return
+    with store.Store() as s:
+        ids = s.answers(read, folder(), file=str(Path(path).resolve()) if path else None, **how)
+    for i in ids:
+        k = read(folder() / f"{i}.json")
+        if k:
+            yield k
+
+
+def history_rows(path=None, limit=20, **how) -> list[dict]:
     import attempts
     out = []
-    for k in saved(path):
+    for k in found(path, **how):
         if len(out) >= limit:
             break
         r = k["record"]
@@ -746,6 +782,16 @@ def as_program(what, on=None) -> list | None:
 
 
 def why(args, bold):
+    if args.watch is not None and args.pid is None:
+        raise Refused(f"--for goes with --pid: {PROG} why --pid NUMBER --for 10")
+    if args.pid is not None:
+        if args.run is not None or args.what or args.last or args.id or args.set or args.window or args.once or args.stop_after or args.target or args.threads:
+            raise Refused(f"--pid looks at a program that runs already, so it goes with --for and --on only: {PROG} why --pid {args.pid} --for 10")
+        with quiet():
+            row = choose_for_program(args.on or "cpu")
+            k = explain(row, None, command=[f"process {args.pid}"], attach=(args.pid, args.watch or 5.0))
+        show(args, k, bold)
+        return 0
     if args.what and args.run is None and not (args.last or args.id):
         with quiet():
             args.run = as_program(args.what, args.on)
@@ -765,11 +811,20 @@ def why(args, bold):
             row = choose_for_program(args.on)
         if args.once and not row["once"]:
             raise Refused(f"{row['title']} doesn't promise to start a program only once, so --once is refused. Nothing was run.")
-        if not args.kept and row["runs"] == 2 and not args.once:
+        if args.stop_after and not args.window:
+            raise Refused("--stop-after goes with --window A:B. Nothing was run.")
+        if not args.kept and row["runs"] == 2 and not args.once and not args.window:
             print(pasteable(f"Starting {shlex.join(args.run)} twice, once alone and once watched. With --once before --run it starts one time.", False), file=sys.stderr)
         yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
+        running = []
         with quiet():
-            k = explain(row, found, None, args.target, args.threads, None, yes, args.run, args.once, flags=args.flags, record_anyway=args.record)
+            k = explain(row, found, None, args.target, args.threads, None, yes, args.run, args.once, window=args.window, running=running, flags=args.flags, record_anyway=args.record)
+        if running:
+            show(args, k, bold)
+            code = wait_for(running[0], args.stop_after)
+            return 0 if args.kept else code            # whoever asked for the id reads our code as ours, not the program's
+    elif args.window or args.stop_after:
+        raise Refused(f"--window goes with a whole program, before --run: {PROG} why --on HARDWARE --window 60:90 --run ./program its arguments")
     elif args.once:
         raise Refused(f"--once goes with a whole program, before --run: `{PROG} why --once --run ./program ARGUMENTS`")
     elif args.last or args.id:
@@ -789,9 +844,54 @@ def why(args, bold):
         yes = bool(row["cost"]) and not args.json and not args.kept and ask_person(row)
         with quiet():
             k = explain(row, path, function, args.target, args.threads, dict(args.set or []), yes, flags=args.flags, record_anyway=args.record)
-    print(json.dumps(k) if args.kept else json.dumps(k["record"], indent=1) if args.json else answer_text(k, bold))
+    show(args, k, bold)
     ran = not (args.last or args.id or args.kept)           # reading an old answer works whatever the program did, and so does handing one on
     return int(ran and bool(k["record"].get("failed")))
+
+
+def show(args, k, bold):
+    print(json.dumps(k) if args.kept else json.dumps(k["record"], indent=1) if args.json else answer_text(k, bold), flush=True)
+
+
+def wait_for(proc, stop) -> int:
+    """The program goes on after its window. It is the person's: stay with it until it ends, or end it when they asked for that."""
+    if proc.poll() is not None:
+        return proc.returncode if not stop else 0
+    if stop:
+        proc.terminate()
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(10)
+        if proc.poll() is None:
+            print("The program was asked to stop and is still running. Press Ctrl-C to leave it to end by itself.", file=sys.stderr, flush=True)
+    else:
+        print("\nThe program is still running, with nothing being recorded. This waits for its end; Ctrl-C stops it.", file=sys.stderr, flush=True)
+    try:
+        code = proc.wait()
+    except KeyboardInterrupt:
+        proc.terminate()
+        raise
+    return 0 if stop else code
+
+
+def a_pid(s) -> int:
+    if not s.isdecimal() or not 1 < int(s) < 1 << 31:
+        raise argparse.ArgumentTypeError(f"{s!r} should be the number of a process, as ps or Activity Monitor shows it")
+    return int(s)
+
+
+def some_seconds(s) -> float:
+    with contextlib.suppress(ValueError):
+        if 1 <= float(s) <= 300:
+            return float(s)
+    raise argparse.ArgumentTypeError(f"{s!r} should be a number of seconds from 1 to 300")
+
+
+def a_window(s) -> tuple:
+    """A:B, in seconds from the start of the program."""
+    m = re.fullmatch(r"(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)", s)
+    if not m or not 0.1 <= float(m[2]) - float(m[1]) <= 300:
+        raise argparse.ArgumentTypeError(f"{s!r} should be two times in seconds after the start, at most 300 apart, such as 60:90")
+    return float(m[1]), float(m[2])
 
 
 def main(argv=None):
@@ -811,6 +911,11 @@ def main(argv=None):
     w.add_argument("--run", nargs=argparse.REMAINDER, metavar="COMMAND", help="a whole program and its arguments, run as it is. Some hardware runs your program twice: see --once. Must come last")
     w.add_argument("--once", action="store_true", help="with --run: start the program one time only. Without it, it can be started twice: use this for anything that sends, writes, "
                    "deletes or charges. The time without the profiler is then not known")
+    w.add_argument("--window", type=a_window, metavar="A:B", help="with --run: record only from A to B seconds after the start, such as 60:90, of a run of any length. It starts one time, and "
+                   "goes on after the window until it ends by itself")
+    w.add_argument("--stop-after", action="store_true", help="with --window: stop the program when the window has been recorded")
+    w.add_argument("--pid", type=a_pid, metavar="NUMBER", help="a program of yours that is running already: look at it from outside for some seconds and leave it running")
+    w.add_argument("--for", dest="watch", type=some_seconds, metavar="SECONDS", help="with --pid: how long to look, 5 when left out, at most 300")
     w.add_argument("--kept", action="store_true", help=argparse.SUPPRESS)       # the record with its id, for mcp.py
     h = sub.add_parser("history", help="saved answers, the newest first")
     h.add_argument("file", nargs="?")
@@ -824,8 +929,10 @@ def main(argv=None):
     r.add_argument("--json", action="store_true")
     import attempts
     import flames
+    from always import commands
     attempts.add(sub)
     flames.add(sub)
+    commands.add(sub, h, c)
     args = ap.parse_args(argv)
     colour = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -840,7 +947,10 @@ def main(argv=None):
         if args.verb == "why":
             return why(args, bold)
         if args.verb == "history":
-            rows = history_rows(args.file, args.n)
+            done = commands.history(args, bold)
+            if done is not None:
+                return done
+            rows = history_rows(args.file, args.n, **commands.how(args), function=args.function)
             if args.json:
                 print(json.dumps(rows, indent=1))
             elif not rows:
@@ -849,7 +959,12 @@ def main(argv=None):
                 print("\n".join(columns([[x["id"], x["title"], text(x["backend"]), f"{num(x['cost'])} {text(x['unit'])}",
                                           x["source"], x["main_cause"] or "unexplained"] for x in rows], right=(3,))))
             return 0
+        if args.verb in commands.VERBS:
+            return commands.main(args, bold)
         if args.verb == "compare":
+            done = commands.compare(args, bold)
+            if done is not None:
+                return done
             if len(args.ids) not in (0, 2):
                 raise Refused(f"Name two records, or none for the last two. `{PROG} history` lists them.")
             a, b = map(find, args.ids) if args.ids else last_two()
@@ -883,7 +998,7 @@ def main(argv=None):
         if not args.json:
             print(f"\nAny other processor, known here or not: {pasteable(PROG, False)} hardware NAME says how deep this goes for it and what to do next.")
         return 0
-    except Refused as err:
+    except (Refused, commands.S.Refused) as err:
         print("\n".join(wrap(str(err))), file=sys.stderr)
         return 1
     except KeyboardInterrupt:
