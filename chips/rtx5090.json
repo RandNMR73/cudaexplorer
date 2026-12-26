@@ -1,0 +1,3291 @@
+{
+ "id": "rtx5090",
+ "name": "NVIDIA GeForce RTX 5090",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": null,
+ "about": "The largest consumer card of the Blackwell generation: 170 SMs and 32 GB of GDDR7. The RTX PRO 6000 carries the same chip with more of it switched on, and most timings here were taken on one.",
+ "die": "die-gb202",
+ "units": [
+  {
+   "id": "chip",
+   "name": "The card",
+   "parent": null,
+   "count": 1,
+   "about": "One GB202 chip of the Blackwell generation. CUDA calls it sm_120, which is not the sm_100 of the B200."
+  },
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": "chip",
+   "count": 11,
+   "about": "A cluster of up to 16 SMs. The unit that hands blocks to SMs is counted here, so short blocks can wait for it."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "chip",
+   "count": 85,
+   "about": "Two SMs. 85 of the full chip's 96 are switched on."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 2,
+   "about": "Runs warps of 32 lanes. It has its own registers and first cache, and shares everything further out."
+  },
+  {
+   "id": "part",
+   "name": "Partition of an SM",
+   "parent": "sm",
+   "count": 4,
+   "about": "Holds a quarter of the SM's warps and registers, and starts at most one instruction a cycle."
+  },
+  {
+   "id": "regs",
+   "name": "Registers",
+   "parent": "part",
+   "count": 1,
+   "about": "64 KB, shared by the warps living in this partition."
+  },
+  {
+   "id": "icache",
+   "name": "Instruction cache, L0",
+   "parent": "part",
+   "count": 1,
+   "about": "Keeps the instructions a partition ran lately."
+  },
+  {
+   "id": "fp32",
+   "name": "32-bit units",
+   "parent": "part",
+   "count": 32,
+   "about": "All 32 do floats and whole numbers, but only half of them multiply whole numbers."
+  },
+  {
+   "id": "fp64",
+   "name": "64-bit float units",
+   "parent": "sm",
+   "count": 2,
+   "about": "There so that a program with 64-bit floats runs at all."
+  },
+  {
+   "id": "tensor",
+   "name": "Tensor core",
+   "parent": "part",
+   "count": 1,
+   "about": "Multiplies small matrices of short numbers, down to 4 bits. No tcgen05 and no tensor memory: those are in the B200."
+  },
+  {
+   "id": "sfu",
+   "name": "Special function unit",
+   "parent": "part",
+   "count": 1,
+   "about": "Sine, reciprocal, logarithm and the like."
+  },
+  {
+   "id": "lsu",
+   "name": "Load and store units",
+   "parent": "sm",
+   "count": 1,
+   "about": "One pipeline for the whole SM."
+  },
+  {
+   "id": "tex",
+   "name": "Texture unit",
+   "parent": "sm",
+   "count": 4,
+   "about": "Reads with filtering."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache and shared memory",
+   "parent": "sm",
+   "count": 1,
+   "about": "128 KB. A launch takes the part it needs as shared memory; the rest caches loads."
+  },
+  {
+   "id": "c0",
+   "name": "First constant cache",
+   "parent": "chip",
+   "count": null,
+   "about": "Which partitions share one isn't published for Blackwell."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache of the SM",
+   "parent": "sm",
+   "count": 1,
+   "about": "Feeds the four partitions."
+  },
+  {
+   "id": "tlb1",
+   "name": "First TLB",
+   "parent": "chip",
+   "count": null,
+   "about": "Turns a program's addresses into places in memory. Which SMs share one isn't published."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": "chip",
+   "count": 1,
+   "about": "96 MB in one piece: every SM reaches all of it at about the same cost."
+  },
+  {
+   "id": "memory",
+   "name": "Device memory",
+   "parent": "chip",
+   "count": 1,
+   "about": "32 GB of GDDR7."
+  },
+  {
+   "id": "link",
+   "name": "PCIe link",
+   "parent": "chip",
+   "count": 1,
+   "about": "To the computer the card sits in, and to any other GPU: there is no NVLink."
+  },
+  {
+   "id": "copy",
+   "name": "Copy engine",
+   "parent": "chip",
+   "count": null,
+   "about": "Moves memory without using the SMs."
+  },
+  {
+   "id": "nvenc",
+   "name": "Video encoder",
+   "parent": "chip",
+   "count": 3,
+   "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "nvdec",
+   "name": "Video decoder",
+   "parent": "chip",
+   "count": 2,
+   "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "pro",
+   "name": "RTX PRO 6000 Blackwell",
+   "parent": "chip",
+   "count": null,
+   "about": "The other card with this chip. What differs from the RTX 5090 stands here."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "chip",
+   "name": "Chip",
+   "value": "GB202",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46"
+  },
+  {
+   "unit": "chip",
+   "name": "SMs in use",
+   "value": 170,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46",
+   "note": "The full chip has 192."
+  },
+  {
+   "unit": "chip",
+   "name": "Transistors",
+   "value": 92.2,
+   "unit_of": "billion",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+  },
+  {
+   "unit": "chip",
+   "name": "Die size",
+   "value": 750,
+   "unit_of": "mm²",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+  },
+  {
+   "unit": "chip",
+   "name": "Process",
+   "value": "TSMC 4N, customized for NVIDIA",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+  },
+  {
+   "unit": "chip",
+   "name": "Highest power",
+   "value": 575,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+  },
+  {
+   "unit": "chip",
+   "name": "Boost clock",
+   "value": 2407,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46"
+  },
+  {
+   "unit": "chip",
+   "name": "Highest clock seen",
+   "value": 2.91,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "note": "Chips and Cheese, who took it from a review by TechPowerUp. Cards go past the boost clock when power allows."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 32-bit float",
+   "value": 104.8,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46",
+   "note": "16-bit floats give the same."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 32-bit whole numbers",
+   "value": 104.8,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "Adds; multiplies come at half of it."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP4 in the tensor cores, adds in FP32",
+   "value": 1676,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "3,352 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP8 in the tensor cores, adds in FP16",
+   "value": 838,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "1,676 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP8 in the tensor cores, adds in FP32",
+   "value": 419,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "Half of what the RTX PRO 6000 does a cycle."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 in the tensor cores, adds in FP16",
+   "value": 419,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "838 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 or BF16 in the tensor cores, adds in FP32",
+   "value": 209.5,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "Half of what the RTX PRO 6000 does a cycle, and the usual way to multiply matrices."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, TF32 in the tensor cores",
+   "value": 104.8,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "209.5 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, INT8 in the tensor cores",
+   "value": 838,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "1,676 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 64-bit float",
+   "value": 1.64,
+   "unit_of": "TFLOP/s",
+   "kind": "modelled",
+   "source": "1/64 of the 32-bit rate"
+  },
+  {
+   "unit": "chip",
+   "name": "Latency and bandwidth of the on-chip network",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "NVIDIA's Blackwell paper, its tuning guide and Chips and Cheese give no number for it alone; Chips and Cheese suppose that the size of the chip is part of why its L2 is slow."
+  },
+  {
+   "unit": "chip",
+   "name": "Graphics and compute on one queue",
+   "value": "can overlap",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "note": "Chips and Cheese. Before Blackwell the queue had to drain when the kind of work changed."
+  },
+  {
+   "unit": "gpc",
+   "name": "SMs a GPC, full chip",
+   "value": 16,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=8",
+   "note": "12 GPCs, 96 TPCs, 192 SMs. Ada has 12."
+  },
+  {
+   "unit": "gpc",
+   "name": "TPCs in each GPC",
+   "value": null,
+   "unit_of": "TPCs",
+   "kind": "unknown",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46",
+   "note": "The paper gives 85 TPCs in 11 GPCs, which don't divide evenly, and doesn't say which are short."
+  },
+  {
+   "unit": "sm",
+   "name": "Warps that can live at once",
+   "value": 48,
+   "unit_of": "warps",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks that can live at once",
+   "value": 24,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Lanes in a warp",
+   "value": 32,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "32-bit float rate against 64-bit",
+   "value": 64,
+   "unit_of": "times",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "part",
+   "name": "Warps",
+   "value": 12,
+   "unit_of": "warps",
+   "kind": "modelled",
+   "source": "48 warps an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "32-bit registers an SM",
+   "value": 65536,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a thread can use",
+   "value": 255,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Size",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "modelled",
+   "source": "65,536 registers of 4 bytes an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a warp can use with all 48 warps",
+   "value": 40,
+   "unit_of": "registers",
+   "kind": "modelled",
+   "source": "65,536 registers over the warps and 32 lanes, given out in eights"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for an SM",
+   "value": 100,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for a block",
+   "value": 99,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory banks",
+   "value": 32,
+   "unit_of": "banks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. Two lanes that want different words of one bank wait for each other."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 and shared memory together",
+   "value": 128,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constant memory a program can have",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constants an SM can work with at speed",
+   "value": 8,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. The papers that timed the caches found smaller ones; see the memory levels."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks that can live at once, another page",
+   "value": 32,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Blackwell_Tuning_Guide.pdf#page=13",
+   "note": "NVIDIA's tuning guide for Blackwell says 32 blocks and 128 KB of shared memory for this generation, its programming guide 24 and 100 KB. On an RTX PRO 6000 the authors of CUDA Explorer found 24 and 100."
+  },
+  {
+   "unit": "sm",
+   "name": "Clusters of blocks that read each other's shared memory",
+   "value": "yes",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Blackwell_Tuning_Guide.pdf#page=13",
+   "note": "As on Hopper: blocks on neighbouring SMs, in one GPC."
+  },
+  {
+   "unit": "part",
+   "name": "Instructions started a cycle",
+   "value": 1,
+   "unit_of": "instructions",
+   "kind": "documented",
+   "source": "sass-isa/timing/law.json, sm_120a",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "By the authors of CUDA Explorer. Never two; an instruction of the uniform unit takes one of the places too."
+  },
+  {
+   "unit": "part",
+   "name": "Instructions a cycle when two partitions run different code beyond L1",
+   "value": 0.5,
+   "unit_of": "instructions",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese. The shared instruction cache is out of breath once two warps leave it on different paths."
+  },
+  {
+   "unit": "regs",
+   "name": "Banks",
+   "value": 2,
+   "unit_of": "banks",
+   "kind": "documented",
+   "source": "studio/kernelscope/docs/REGISTER_BANKS.md",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "By the authors of CUDA Explorer. Even and odd registers; a third read from one bank costs a cycle."
+  },
+  {
+   "unit": "icache",
+   "name": "Size, about",
+   "value": 32,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese, from loops of growing length. 2,048 instructions."
+  },
+  {
+   "unit": "l1i",
+   "name": "Size, about",
+   "value": 128,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese, \"likely\". About 8,000 instructions."
+  },
+  {
+   "unit": "l1i",
+   "name": "Longest loop at full speed",
+   "value": 4160,
+   "unit_of": "bytes",
+   "kind": "documented",
+   "source": "studio/kerneltools/python/kerneltools/guides/sm120.md",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "By the authors of CUDA Explorer. Hot loops past 4 to 5 KB lose cycles. It disagrees with the 32 KB of Chips and Cheese, who timed how fast long straight code runs on average."
+  },
+  {
+   "unit": "fp32",
+   "name": "Whole-number multiplies a partition a cycle",
+   "value": 16,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "sfu",
+   "name": "Lanes a cycle",
+   "value": 4,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "fp64",
+   "name": "Dependent 64-bit instructions, each",
+   "value": 63.57,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2507.10789#page=4",
+   "on": "RTX 5080, the same Blackwell SM",
+   "note": "A paper that compares an RTX 5080 with an H100, a chain of 1,024; 37.5 for two instructions."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP16 or BF16 to FP32",
+   "value": 256,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "209.5 T a second over 170 SMs, 2,407 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP8 to FP32",
+   "value": 512,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "419 T a second over 170 SMs, 2,407 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP8 to FP16, or INT8",
+   "value": 1024,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "838 T a second over 170 SMs, 2,407 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP4 to FP32",
+   "value": 2048,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "1,676 T a second over 170 SMs, 2,407 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP16 to FP16",
+   "value": 512,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "419 T a second over 170 SMs, 2,407 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, TF32",
+   "value": 128,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "104.8 T a second over 170 SMs, 2,407 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "FP8 against INT8 on a GeForce card",
+   "value": 0.501,
+   "unit_of": "of the rate",
+   "kind": "documented",
+   "source": "studio/kerneltools/python/kerneltools/data/measured_gpu_peaks.json",
+   "on": "RTX 5070, another GeForce card with this SM",
+   "note": "The authors of CUDA Explorer, an RTX 5070: 119.9 against 239.4 T operations a second. On an RTX PRO 6000 the two are equal, so the halved rate is a rule for GeForce cards, not of the SM."
+  },
+  {
+   "unit": "tensor",
+   "name": "tcgen05 and tensor memory",
+   "value": "not on this chip",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "studio/kerneltools/python/kerneltools/guides/sm120.md",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "The authors of CUDA Explorer. Kernels tuned for a B200 need the mma path here."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 read bandwidth of an SM",
+   "value": 117.64,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory read bandwidth of an SM",
+   "value": 115.79,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese. Both together give 126.03, so one path of 128 bytes serves the two."
+  },
+  {
+   "unit": "l1",
+   "name": "Atomic adds on shared memory, an SM",
+   "value": 16.02,
+   "unit_of": "a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese. A B200 does 32."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth, about",
+   "value": 8.7,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese, with 188 SMs and 128 MB."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit",
+   "value": 130.02,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese; 107.3 on an RTX 4090. The small RTX 5070 takes 122.1 too, so size alone is no explanation."
+  },
+  {
+   "unit": "l2",
+   "name": "Blocks on the full chip",
+   "value": 64,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "note": "Chips and Cheese, counted on a photo of the die."
+  },
+  {
+   "unit": "l2",
+   "name": "Atomic adds on global memory, whole chip",
+   "value": 291.2,
+   "unit_of": "a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "l2",
+   "name": "Halves",
+   "value": "one piece, no near and far part",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "note": "Liu, Chen and Carlson, DGNA, on an RTX 5090."
+  },
+  {
+   "unit": "l2",
+   "name": "Spread of latency from SM to SM",
+   "value": 10,
+   "unit_of": "%",
+   "kind": "documented",
+   "source": "studio/kernelbox/docs/PAGE_SIDE.md",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "By the authors of CUDA Explorer. No clean split in two, unlike on a B200."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit",
+   "value": 348,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "sass-isa/timing/law.json, sm_120a",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "By the authors of CUDA Explorer. A 32-bit load; 365 for 128 bits."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit",
+   "value": 358,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2507.10789#page=8",
+   "on": "RTX 5080, the smaller GB203 chip",
+   "note": "The paper that compares an RTX 5080 with an H100."
+  },
+  {
+   "unit": "memory",
+   "name": "Size",
+   "value": 32,
+   "unit_of": "GB",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47"
+  },
+  {
+   "unit": "memory",
+   "name": "Type",
+   "value": "GDDR7, 28 Gbit/s a pin",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "Three signal levels (PAM3), 1.5 bits in each step."
+  },
+  {
+   "unit": "memory",
+   "name": "Bus width",
+   "value": 512,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47"
+  },
+  {
+   "unit": "memory",
+   "name": "Peak bandwidth",
+   "value": 1792,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "level": "dram.bandwidth"
+  },
+  {
+   "unit": "memory",
+   "name": "Load",
+   "value": 922,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=13",
+   "level": "dram.latency",
+   "note": "Liu, Chen and Carlson, DGNA, on an RTX 5090."
+  },
+  {
+   "unit": "memory",
+   "name": "Load",
+   "value": 329,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "Chips and Cheese, about 200 more than an L2 hit."
+  },
+  {
+   "unit": "memory",
+   "name": "Load",
+   "value": 929,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "sass-isa/timing/law.json, sm_120a",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "By the authors of CUDA Explorer. A 32-bit load; 1,010 for 128 bits."
+  },
+  {
+   "unit": "memory",
+   "name": "Read bandwidth reached",
+   "value": 1541.9,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "studio/kerneltools/python/kerneltools/data/measured_gpu_peaks.json",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "The authors of CUDA Explorer; 86% of the peak, which is the same on both cards."
+  },
+  {
+   "unit": "memory",
+   "name": "Row buffer hit and miss",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "Nobody read for this file times GDDR7 rows. On an RTX 4090 with GDDR6X a new row costs about 15 times a read of an open one."
+  },
+  {
+   "unit": "link",
+   "name": "Generation",
+   "value": "PCIe 5",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+  },
+  {
+   "unit": "link",
+   "name": "Copy bandwidth, pinned memory",
+   "value": null,
+   "unit_of": "GB/s",
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "Neither NVIDIA's paper nor Chips and Cheese nor the paper on the RTX 5080 gives one, and nobody timed it here."
+  },
+  {
+   "unit": "copy",
+   "name": "Count",
+   "value": null,
+   "unit_of": "engines",
+   "kind": "unknown",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html",
+   "note": "NVIDIA lists copy engines only for chips that can be split into instances. The RTX PRO 6000 has 4 there; the RTX 5090 isn't in the list."
+  },
+  {
+   "unit": "tex",
+   "name": "Units on the card",
+   "value": 680,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47"
+  },
+  {
+   "unit": "nvenc",
+   "name": "Count",
+   "value": 3,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+  },
+  {
+   "unit": "nvdec",
+   "name": "Count",
+   "value": 2,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+  },
+  {
+   "unit": "pro",
+   "name": "SMs in use",
+   "value": 188,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46",
+   "note": "18 more than the RTX 5090."
+  },
+  {
+   "unit": "pro",
+   "name": "L2 cache",
+   "value": 128,
+   "unit_of": "MB",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=47",
+   "note": "All of it; the RTX 5090 has 96."
+  },
+  {
+   "unit": "pro",
+   "name": "Device memory",
+   "value": 96,
+   "unit_of": "GB",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=47",
+   "note": "At the same 1,792 GB/s."
+  },
+  {
+   "unit": "pro",
+   "name": "Boost clock",
+   "value": 2617,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46",
+   "note": "2,280 on the 300 W Max-Q card."
+  },
+  {
+   "unit": "pro",
+   "name": "Peak, 32-bit float",
+   "value": 126.0,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=46"
+  },
+  {
+   "unit": "pro",
+   "name": "Peak, FP16 or BF16 in the tensor cores, adds in FP32",
+   "value": 503.8,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=47",
+   "note": "2.4 times the RTX 5090: twice as much an SM a cycle, because adding in FP32 is not halved."
+  },
+  {
+   "unit": "pro",
+   "name": "Peak, FP8 in the tensor cores, adds in FP32",
+   "value": 1007.6,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=47"
+  },
+  {
+   "unit": "pro",
+   "name": "Highest power",
+   "value": 600,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=15",
+   "note": "300 on the Max-Q card."
+  },
+  {
+   "unit": "pro",
+   "name": "Instances (MIG), most",
+   "value": 4,
+   "unit_of": "instances",
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=44"
+  },
+  {
+   "unit": "pro",
+   "name": "Copy engines",
+   "value": 4,
+   "unit_of": "engines",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html",
+   "note": "Table 9: what an instance of the whole GPU gets."
+  },
+  {
+   "unit": "pro",
+   "name": "Video encoders and decoders",
+   "value": "4 and 4",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.nvidia.com/content/dam/en-zz/Solutions/design-visualization/quadro-product-literature/pdf/NVIDIA-RTX-Blackwell-PRO-GPU-Architecture-v1_1.pdf#page=47"
+  },
+  {
+   "unit": "pro",
+   "name": "32-bit float rate reached",
+   "value": 114.98,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "studio/kerneltools/python/kerneltools/data/measured_gpu_peaks.json",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "The authors of CUDA Explorer, at about 2,422 MHz."
+  },
+  {
+   "unit": "pro",
+   "name": "FP16 or BF16 reached in the tensor cores",
+   "value": 464.1,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "studio/kerneltools/python/kerneltools/data/measured_gpu_peaks.json",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "The authors of CUDA Explorer."
+  },
+  {
+   "unit": "pro",
+   "name": "FP8 reached in the tensor cores",
+   "value": 928.1,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "studio/kerneltools/python/kerneltools/data/measured_gpu_peaks.json",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "The authors of CUDA Explorer."
+  },
+  {
+   "unit": "pro",
+   "name": "FP4 reached in the tensor cores",
+   "value": 1856.2,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "studio/kerneltools/python/kerneltools/data/measured_gpu_peaks.json",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "The authors of CUDA Explorer."
+  },
+  {
+   "unit": "pro",
+   "name": "Power of a kernel of 32-bit multiply-adds only",
+   "value": 350,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "studio/kernelbox/docs/BENCH_POWER.md",
+   "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+   "note": "The authors of CUDA Explorer; 89 at rest. A server card with a limit of 600."
+  }
+ ],
+ "memory": [
+  {
+   "id": "regs",
+   "name": "Registers",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 680,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "170 SMs x 4"
+   },
+   "shared_by": {
+    "value": 12,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "48 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 2,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "Even and odd registers"
+   },
+   "about": "The warps of one partition share it. The compiler decides what is in it, so nothing hits or misses."
+  },
+  {
+   "id": "shared",
+   "name": "Shared memory",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 170,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 100,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA's tuning guide says 128 for this generation; 100 is what an RTX PRO 6000 gave"
+   },
+   "banks": {
+    "value": 32,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "latency": {
+    "value": 28,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "LDS of 32 bits; 32 for 64 and 40 for 128 bits"
+   },
+   "bandwidth": {
+    "value": 115.79,
+    "unit": "bytes a cycle an SM",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "loads",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "about": "A part of the same 128 KB as L1, set aside at launch."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache",
+   "kind": "cache",
+   "next": "l2",
+   "count": {
+    "value": 170,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=10",
+    "note": "Shared by L1 and shared memory; what a launch can use is less"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. It is 128 on Ada and Hopper."
+   },
+   "sector": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. It is 32 on Ada and Hopper."
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. It is 4 on an RTX 4090."
+   },
+   "banks": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. An L4 writes through."
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. On an RTX 4090 it is segmented LRU."
+   },
+   "latency": {
+    "value": 36,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "LDG of 32 bits; 40 for 64 and 48 for 128 bits. More than the 32 of Ada"
+   },
+   "bandwidth": {
+    "value": 117.64,
+    "unit": "bytes a cycle an SM",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "coherent": {
+    "value": false,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Blackwell_Tuning_Guide.pdf#page=15",
+    "note": "NVIDIA's tuning guide calls it a buffer that gathers the accesses of an SM"
+   },
+   "about": "What is left of the SM's 128 KB after shared memory."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "kind": "cache",
+   "next": "dram",
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2607.19922#page=12",
+    "by": "Liu, Chen and Carlson"
+   },
+   "shared_by": {
+    "value": 8160,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "170 SMs x 48 warps"
+   },
+   "size": {
+    "value": 96,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. It is 128 on Ada and Hopper."
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. It is 16 on Ada and Hopper."
+   },
+   "banks": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. Chips and Cheese count 64 blocks on the full chip, of which this card has three quarters of the memory."
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "inclusive": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. It is LRU on Ada and Hopper."
+   },
+   "latency": {
+    "value": 348,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A 32-bit load, on the card with 128 MB. 358 on an RTX 5080"
+   },
+   "bandwidth": {
+    "value": 8.7,
+    "unit": "TB/s",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "With 188 SMs; about",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "about": "One cache for all SMs, which does the work of a last-level cache too."
+  },
+  {
+   "id": "dram",
+   "name": "Device memory, GDDR7",
+   "kind": "main",
+   "next": null,
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47"
+   },
+   "shared_by": {
+    "value": 8160,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "170 SMs x 48 warps"
+   },
+   "size": {
+    "value": 32,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47"
+   },
+   "banks": {
+    "value": 16,
+    "unit": "controllers",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46"
+   },
+   "latency": {
+    "value": 922,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2607.19922#page=13",
+    "by": "Liu, Chen and Carlson"
+   },
+   "bandwidth": {
+    "value": 1792,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47"
+   },
+   "about": "512 bits wide. Another study counted 571 cycles on an RTX 4090."
+  },
+  {
+   "id": "tlb1",
+   "name": "First TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. An SM of an RTX 4090 has 16 entries of 2 MB."
+   },
+   "line": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "modelled",
+    "source": "The page the driver gives large arrays",
+    "note": "Not measured"
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "for": "l1",
+   "about": "Turns a program's addresses into places in memory."
+  },
+  {
+   "id": "tlb2",
+   "name": "Next TLB",
+   "kind": "tlb",
+   "next": null,
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "line": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "modelled",
+    "source": "The page the driver gives large arrays",
+    "note": "Not measured"
+   },
+   "about": "What the first one lacks."
+  },
+  {
+   "id": "l0i",
+   "name": "L0 instruction cache",
+   "kind": "cache",
+   "next": "l1i",
+   "holds": "instructions",
+   "count": {
+    "value": 680,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "170 SMs x 4"
+   },
+   "shared_by": {
+    "value": 12,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "48 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "About. A loop past 4 to 5 KB already loses some cycles on the same chip",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "about": "Each partition has its own."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache of the SM",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "count": {
+    "value": 170,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "Likely, they say",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "about": "Feeds one partition at full speed, or all four when they run the same code."
+  },
+  {
+   "id": "c0",
+   "name": "First constant cache",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "constants",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. It is 2 KB on Ada and Hopper."
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. It is 64 on Ada and Hopper."
+   },
+   "latency": {
+    "value": 26,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "LDC; 18 through the uniform unit, LDCU"
+   },
+   "about": "Launch arguments and constants."
+  }
+ ],
+ "cores": [
+  {
+   "id": "sm",
+   "name": "SM",
+   "order": "in",
+   "about": "One of 170. It has four partitions that each pick a warp a cycle, and a memory side that they share."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "code_l1",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache of the SM",
+   "kind_of": "table",
+   "about": "Holds machine code for all four partitions.",
+   "next": [
+    "code_l0"
+   ],
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "\"Likely\", from long loops",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   }
+  },
+  {
+   "id": "code_l0",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache, L0",
+   "kind_of": "table",
+   "about": "Each partition's own small copy of the code its warps are running.",
+   "next": [
+    "fetch"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "About",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "others": [
+     {
+      "value": 4160,
+      "unit": "bytes",
+      "kind": "documented",
+      "source": "studio/kerneltools/python/kerneltools/guides/sm120.md",
+      "note": "The longest hot loop without lost cycles; up to 5,184 at the edge",
+      "by": "the authors of CUDA Explorer",
+      "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fetch",
+   "core": "sm",
+   "stage": "front",
+   "name": "Fetch and decode",
+   "kind_of": "width",
+   "about": "Brings the next instructions of a warp in and makes them ready to be picked.",
+   "next": [
+    "buffer"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "What L0 needs to give and long straight code gets; half of it when two partitions run different code beyond the SM's cache",
+    "by": "Chips and Cheese",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   }
+  },
+  {
+   "id": "buffer",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction buffer",
+   "kind_of": "queue",
+   "about": "Keeps each warp's next instructions until the scheduler picks the warp.",
+   "next": [
+    "warps"
+   ],
+   "per": "warp",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   }
+  },
+  {
+   "id": "warps",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp slots",
+   "kind_of": "queue",
+   "about": "Every warp that has started and not finished has a place here with its own next instruction.",
+   "next": [
+    "control"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 12,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "48 warps an SM, Table 33, over 4 partitions"
+   },
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "retired"
+   ]
+  },
+  {
+   "id": "control",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Waits the compiler wrote",
+   "kind_of": "rule",
+   "about": "Each instruction carries its own scheduling: a stall count, a yield bit, which barriers it sets or waits for, and which operands to keep.",
+   "next": [
+    "barriers",
+    "pick"
+   ],
+   "cases": [
+    {
+     "text": "Stall count of 1 to 15",
+     "says": "kept",
+     "kind": "documented",
+     "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+     "note": "4 bits. The warp's next instruction may go that many cycles later"
+    },
+    {
+     "text": "Stall count of 0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_120a",
+     "note": "Not \"at once\": 60 cycles the first time and 34 after that. The authors of CUDA Explorer, on an RTX PRO 6000"
+    },
+    {
+     "text": "Count of 1 with the yield",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_120a",
+     "note": "The warp may go again after 2 cycles, not 1. The authors of CUDA Explorer, on an RTX PRO 6000"
+    },
+    {
+     "text": "Count of 1 without the yield",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_120a",
+     "note": "The warp may go again in the next cycle. The authors of CUDA Explorer, on an RTX PRO 6000"
+    }
+   ]
+  },
+  {
+   "id": "barriers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Barriers of a warp",
+   "kind_of": "table",
+   "about": "Six flags for results that take an unknown time; an instruction can wait until any of them clear.",
+   "next": [
+    "pick"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 6,
+    "unit": "barriers",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+    "note": "Three bits name one, and 7 means none",
+    "by": "the authors of CUDA Explorer"
+   }
+  },
+  {
+   "id": "pick",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp scheduler",
+   "kind_of": "width",
+   "about": "Picks one ready warp each cycle and sends one instruction of it, for all its lanes.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "dual",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Two instructions together, and who goes first",
+   "kind_of": "rule",
+   "about": "Whether one scheduler ever sends two in a cycle, and which ready warp it takes.",
+   "cases": [
+    {
+     "text": "Any two instructions of a warp",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_120a",
+     "note": "Never together: no dual issue. The authors of CUDA Explorer, on an RTX PRO 6000"
+    },
+    {
+     "text": "A vector and a uniform instruction",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_120a",
+     "note": "Each takes a turn of its own; the uniform one is not free. The authors of CUDA Explorer, on an RTX PRO 6000"
+    },
+    {
+     "text": "One instruction in each of the four partitions",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/?p=36790",
+     "note": "Each partition has a scheduler of its own (Chips and Cheese)"
+    },
+    {
+     "text": "Order in which ready warps are picked",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+    }
+   ]
+  },
+  {
+   "id": "registers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Registers",
+   "kind_of": "table",
+   "about": "The values of every warp that is alive; how many one warp takes decides how many fit.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 512,
+    "unit": "registers of a whole warp",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "65,536 registers an SM, Table 34, over 4 partitions and 32 lanes"
+   }
+  },
+  {
+   "id": "uregs",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Uniform registers",
+   "kind_of": "table",
+   "about": "One value for the whole warp instead of one a lane: addresses, loop counts, descriptors.",
+   "next": [
+    "uniform"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 80,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/guides/sm120.md",
+    "note": "UR0 to UR79",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   }
+  },
+  {
+   "id": "banks",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Register banks",
+   "kind_of": "width",
+   "about": "Even registers are in one bank and odd ones in the other; three sources from one bank take a cycle longer.",
+   "next": [
+    "reuse"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "banks in a partition",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "reads of a bank a cycle",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "Each read more than the first from one bank costs a cycle"
+   }
+  },
+  {
+   "id": "reuse",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Reuse cache",
+   "kind_of": "table",
+   "about": "Keeps an operand that was just read, so the next instruction of the same warp needs no bank for it.",
+   "next": [
+    "fma_heavy",
+    "fma_lite",
+    "alu",
+    "xu",
+    "fp64",
+    "adu",
+    "uniform",
+    "cbu",
+    "memq",
+    "tensor"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": 6,
+    "unit": "operands",
+    "kind": "modelled",
+    "source": "studio/kernelscope/docs/REGISTER_BANKS.md",
+    "note": "Three operand places times two banks, one each. Worked out on a B300; all value checks on an RTX PRO 6000 agreed"
+   }
+  },
+  {
+   "id": "constants",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Constants inside instructions",
+   "kind_of": "table",
+   "about": "Lets an instruction use a launch argument or a constant as an operand without a load.",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   }
+  },
+  {
+   "id": "collect",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Operand collector",
+   "kind_of": "queue",
+   "about": "Would gather an instruction's operands before its unit starts.",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it. On a B300 the timing fits reading one cycle ahead and no longer queue."
+   }
+  },
+  {
+   "id": "memq",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Queue to the shared units",
+   "kind_of": "queue",
+   "about": "Memory and other slow instructions wait here, so that the scheduler can go on.",
+   "next": [
+    "lsu",
+    "tex"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fma_heavy",
+   "name": "Float and integer multiply cores",
+   "about": "Multiply-add in float or whole numbers; also takes the simple whole-number work that Ada left to one side.",
+   "takes": [
+    "fp",
+    "mul",
+    "wide",
+    "dot",
+    "half",
+    "move",
+    "flags"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. IMAD. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "To an instruction of its own side; 5 to the other side"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fma_lite",
+   "name": "Float-only cores",
+   "about": "Multiply-add in float only. With the other half, a partition starts one float instruction a cycle.",
+   "takes": [
+    "fp",
+    "half"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "Each half takes a float instruction every 2 cycles"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "To an instruction of its own side; 5 to the other side"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "alu",
+   "name": "Integer and logic unit",
+   "about": "Adds of three, shifts, logic, compares, moves, minimum and maximum.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "move",
+    "bits"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. IADD3; the simpler IADD and MOV reach 1, because the multiply side helps. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "To its own side; 5 to a multiply-add"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "xu",
+   "name": "Special function unit",
+   "about": "Reciprocals, square roots, sines, logarithms, bit counts and most conversions.",
+   "takes": [
+    "math",
+    "convert",
+    "count"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "8 cycles for one instruction of a warp. MUFU. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "Until its barrier clears"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fp64",
+   "name": "64-bit float unit",
+   "about": "64-bit float arithmetic, 1/64 of the 32-bit rate.",
+   "takes": [
+    "double"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/guides/sm120.md",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip"
+   },
+   "rate": {
+    "value": 0.0625,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "DFMA every 16 cycles; DADD and DMUL every 19"
+   },
+   "latency": {
+    "value": 55,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "DFMA; 49 for DADD and DMUL"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "lsu",
+   "name": "Load and store units",
+   "about": "Loads, stores and atomics on device, shared and local memory.",
+   "takes": [
+    "load",
+    "load64",
+    "load128",
+    "store",
+    "shared",
+    "shared64",
+    "shared128",
+    "atomic",
+    "shuffle"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "The timing table gives the rate for a whole SM"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "32 and 64 bits; 128 bits every 4 cycles. One warp alone: a load every 4, a store every 6"
+   },
+   "latency": {
+    "value": 36,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A 32-bit load that L1 answers; 28 from shared memory"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "adu",
+   "name": "Constant and address unit",
+   "about": "Loads of constants with an address worked out at run time, and barriers of a block.",
+   "takes": [
+    "const",
+    "sync"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "The timing table gives the rate for a whole SM"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "LDC and S2UR"
+   },
+   "latency": {
+    "value": 26,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "LDC"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "uniform",
+   "name": "Uniform unit",
+   "about": "Work that is the same for all lanes of a warp, done once. New in Blackwell: float adds and multiply-adds too.",
+   "takes": [
+    "uniform"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": 1,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "It takes a turn of the scheduler all the same"
+   },
+   "latency": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/guides/sm120.md",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "To a vector instruction; 8 to the address of a load"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "cbu",
+   "name": "Branch unit",
+   "about": "Branches, calls, and splitting and joining lanes.",
+   "takes": [
+    "branch"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": 0.1,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A taken branch every 10 cycles"
+   },
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A taken branch; BSYNC 16, a return 39"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tensor",
+   "name": "Tensor core",
+   "about": "Small matrix multiplies.",
+   "takes": [
+    "matrix",
+    "matrix16",
+    "matrix8",
+    "matrixf8",
+    "matrix4"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=46"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.03125,
+    "unit": "warp instructions a cycle",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+    "note": "FP16 with adds in FP32: 209.5 TFLOP/s is 64 multiply-adds a partition a cycle, 2,048 in an instruction. An RTX PRO 6000 takes one every 16 cycles"
+   },
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "HMMA.16816.F32 to the first half of its result; 28 to the second. On a card that starts them twice as fast"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tex",
+   "name": "Texture units",
+   "about": "Reads with filtering from textures and surfaces.",
+   "takes": [
+    "texture"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=10"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   }
+  },
+  {
+   "id": "finish",
+   "core": "sm",
+   "stage": "end",
+   "name": "Result written",
+   "kind_of": "rule",
+   "about": "The result goes to its bank. A barrier clears when it is there; for the rest the compiler's count has already allowed for it.",
+   "next": [
+    "leave"
+   ],
+   "cases": [
+    {
+     "text": "Results that share a cycle for one bank",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "No measurement separates writes from reads"
+    }
+   ]
+  },
+  {
+   "id": "leave",
+   "core": "sm",
+   "stage": "end",
+   "name": "Warp finished, block replaced",
+   "kind_of": "rule",
+   "about": "A new block needs places, registers and shared memory for all its warps at once.",
+   "cases": [
+    {
+     "text": "Room for a new block",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+     "note": "24 blocks and 48 warps an SM at most, and registers and shared memory for the whole block"
+    },
+    {
+     "text": "An if that some lanes take",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_120a",
+     "note": "46.5 cycles against 20.5 to 29.5 when all lanes agree; an if with an else 58.5 against 30. The authors of CUDA Explorer, on an RTX PRO 6000"
+    },
+    {
+     "text": "Short blocks",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/?p=36790",
+     "note": "With 16 SMs a GPC, handing out blocks can become the limit before the SMs do (Chips and Cheese)"
+    },
+    {
+     "text": "Cycles between a block's end and the next one's start",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Not published, and not timed here"
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "sm",
+   "name": "Add of three",
+   "example": "IADD3 R0, R1, R2, RZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. The two-input IADD reaches one a cycle. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "shift",
+   "core": "sm",
+   "name": "Shift",
+   "example": "SHF.L.U32 R0, R1, 0x2, RZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "bits",
+   "core": "sm",
+   "name": "Logic",
+   "example": "LOP3.LUT R0, R1, R2, RZ, 0x3c, !PT",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "flags",
+   "core": "sm",
+   "name": "Compare",
+   "example": "ISETP.GE.AND P0, PT, R0, R1, PT",
+   "latency": {
+    "value": 13,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "Before an instruction the result guards; 5 where it is read as a value"
+   },
+   "rate": {
+    "value": 4.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every cycle; four partitions. It takes either side. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "move",
+   "core": "sm",
+   "name": "Move",
+   "example": "MOV R0, R1",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "5 to an add"
+   },
+   "rate": {
+    "value": 4.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every cycle; four partitions. It takes either side. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "mul",
+   "core": "sm",
+   "name": "Multiply, whole numbers",
+   "example": "IMAD R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "wide",
+   "core": "sm",
+   "name": "Multiply to 64 bits",
+   "example": "IMAD.WIDE R0, R2, R3, R4",
+   "latency": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "At most, by any reader"
+   },
+   "rate": {
+    "value": 1.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 4 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "fp",
+   "core": "sm",
+   "name": "Multiply-add, 32-bit float",
+   "example": "FFMA R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "5 to an integer instruction"
+   },
+   "rate": {
+    "value": 4.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every cycle; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "half",
+   "core": "sm",
+   "name": "Two 16-bit float multiply-adds a lane",
+   "example": "HFMA2 R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "As the other instructions of these cores"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. It fills both halves, so FP16 gives no more than FP32 done twice. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "dot",
+   "core": "sm",
+   "name": "Dot product of 8-bit numbers",
+   "example": "IDP.4A.S8.S8 R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "As the other instructions of these cores"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "math",
+   "core": "sm",
+   "name": "Reciprocal, root, sine",
+   "example": "MUFU.RCP R0, R1",
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 8 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "count",
+   "core": "sm",
+   "name": "Count or find bits",
+   "example": "POPC R0, R1",
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 8 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "convert",
+   "core": "sm",
+   "name": "Conversion",
+   "example": "F2I.TRUNC R0, R1",
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_120a/throughput.json",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 8 cycles; four partitions. Slower when one side is 64 bits. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "double",
+   "core": "sm",
+   "name": "Multiply-add, 64-bit float",
+   "example": "DFMA R0, R2, R4, R6",
+   "latency": {
+    "value": 55,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "49 for DADD and DMUL. 63.57 a link in a chain on an RTX 5080"
+   },
+   "rate": {
+    "value": 0.0625,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 16 cycles; DADD and DMUL every 19"
+   }
+  },
+  {
+   "id": "load",
+   "core": "sm",
+   "name": "Load, L1 answers",
+   "example": "LDG.E R0, [R2.64]",
+   "latency": {
+    "value": 36,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 2 cycles. One every 2 cycles; one warp alone every 4"
+   }
+  },
+  {
+   "id": "load64",
+   "core": "sm",
+   "name": "Load of 64 bits, L1 answers",
+   "example": "LDG.E.64 R0, [R2.64]",
+   "latency": {
+    "value": 40,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "load128",
+   "core": "sm",
+   "name": "Load of 128 bits, L1 answers",
+   "example": "LDG.E.128 R0, [R4.64]",
+   "latency": {
+    "value": 48,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 4 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "store",
+   "core": "sm",
+   "name": "Store",
+   "example": "STG.E [R2.64], R0",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "A store has no result to wait for; how long it needs its registers was not timed on this chip."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 2 cycles. One every 2 cycles; 3 for 64 and 5 for 128 bits. One warp alone every 6"
+   }
+  },
+  {
+   "id": "shared",
+   "core": "sm",
+   "name": "Load from shared memory",
+   "example": "LDS R0, [R1]",
+   "latency": {
+    "value": 28,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "shared64",
+   "core": "sm",
+   "name": "Load of 64 bits from shared memory",
+   "example": "LDS.64 R0, [R1]",
+   "latency": {
+    "value": 32,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "shared128",
+   "core": "sm",
+   "name": "Load of 128 bits from shared memory",
+   "example": "LDS.128 R0, [R1]",
+   "latency": {
+    "value": 40,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 4 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "atomic",
+   "core": "sm",
+   "name": "Atomic on global memory",
+   "example": "ATOMG.ADD R0, [R2], R1",
+   "latency": {
+    "value": 425,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "31 for an add on shared memory"
+   },
+   "rate": {
+    "value": 0.2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 5 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "const",
+   "core": "sm",
+   "name": "Constant, indexed",
+   "example": "LDC R0, c[0x3][R1]",
+   "latency": {
+    "value": 26,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "18 through the uniform unit"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "sync",
+   "core": "sm",
+   "name": "Barrier of a block",
+   "example": "BAR.SYNC.DEFER_BLOCKING 0x0",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Only WARPSYNC, a barrier of one warp, was timed: 39 cycles."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   }
+  },
+  {
+   "id": "branch",
+   "core": "sm",
+   "name": "Branch",
+   "example": "BRA 0x100",
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "When it is taken"
+   },
+   "rate": {
+    "value": 0.4,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "note": "One every 10 cycles in each of 4 partitions"
+   }
+  },
+  {
+   "id": "shuffle",
+   "core": "sm",
+   "name": "Trade values between lanes",
+   "example": "SHFL.IDX PT, R0, R1, R2, R3",
+   "latency": {
+    "value": 29,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One every 2 cycles for the whole SM"
+   }
+  },
+  {
+   "id": "uniform",
+   "core": "sm",
+   "name": "Uniform add",
+   "example": "UIADD3 UR4, UR5, 0x1, URZ",
+   "latency": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/guides/sm120.md",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "To a vector instruction; 8 to the address of a load"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "One a cycle in each partition"
+   }
+  },
+  {
+   "id": "matrix",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, adds in FP32",
+   "example": "HMMA.16816.F32 R0, R4, R8, R0",
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "To the first half of the result, 28 to the second"
+   },
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+    "note": "209.5 T a second is 256 multiply-adds an SM a cycle, and an instruction does 2,048"
+   }
+  },
+  {
+   "id": "matrix16",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, adds in FP16",
+   "example": "HMMA.16816.F16",
+   "latency": {
+    "value": 23,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "To the next one that adds to it"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+    "note": "419 T a second is 512 multiply-adds an SM a cycle, and an instruction does 2,048"
+   }
+  },
+  {
+   "id": "matrix8",
+   "core": "sm",
+   "name": "Matrix 16x8x32, INT8",
+   "example": "IMMA.16832.S8.S8",
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_120a",
+    "by": "the authors of CUDA Explorer",
+    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
+    "note": "To the first half of the result, 26 to the second"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+    "note": "838 T a second is 1,024 multiply-adds an SM a cycle, and an instruction does 4,096"
+   }
+  },
+  {
+   "id": "matrixf8",
+   "core": "sm",
+   "name": "Matrix 16x8x32, FP8, adds in FP32",
+   "example": "QMMA.16832.F32",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The timing table gives its rate on an RTX PRO 6000, one every 16 cycles a partition, and no latency."
+   },
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+    "note": "419 T a second is 512 multiply-adds an SM a cycle, and an instruction does 4,096"
+   }
+  },
+  {
+   "id": "matrix4",
+   "core": "sm",
+   "name": "Matrix 16x8x64, FP4, adds in FP32",
+   "example": "OMMA.SF.16864.F32",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "As for FP8."
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+    "note": "1,676 T a second is 2,048 multiply-adds an SM a cycle, and an instruction does 8,192"
+   }
+  },
+  {
+   "id": "texture",
+   "core": "sm",
+   "name": "Texture read",
+   "example": "TEX",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's Blackwell paper, its tuning and programming guides, Chips and Cheese, the DGNA paper and the paper on the RTX 5080 don't give it."
+   },
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=10",
+    "note": "4 texture units an SM, one lane each a cycle"
+   }
+  }
+ ]
+}
