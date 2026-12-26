@@ -8,7 +8,7 @@ window.KXFlame = (() => {
   const base = (f) => String(f).split("/").pop();
   function amount(v, unit) {
     const a = Math.abs(v);
-    if (unit === "B") { for (const [u, by] of [["GB", 2 ** 30], ["MB", 2 ** 20], ["KB", 1024]]) if (a >= by) return `${a >= 100 * by ? Math.round(v / by).toLocaleString("en-US") : +(v / by).toPrecision(3)} ${u}`; return Math.round(v) + " B"; }
+    if (unit === "B") { for (const [u, by] of [["GiB", 2 ** 30], ["MiB", 2 ** 20], ["KiB", 1024]]) if (a >= by) return `${a >= 100 * by ? Math.round(v / by).toLocaleString("en-US") : +(v / by).toPrecision(3)} ${u}`; return Math.round(v) + " B"; }
     if (unit === "s") { if (a < DAY) return "0 s"; for (const [u, by] of [["s", 1], ["ms", 1e3], ["µs", 1e6]]) if (a * by >= 1) return +(v * by).toPrecision(3) + " " + u; return +(v * 1e9).toPrecision(3) + " ns"; }
     return `${a >= 1000 ? Math.round(v).toLocaleString("en-US") : +v.toPrecision(3)} ${unit}`;
   }

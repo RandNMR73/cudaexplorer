@@ -60,8 +60,39 @@ int main(int argc, char **argv) {
 """
 
 
+MODULES = r"""import time
+for k in range(8):
+    # each file's code is freed before the next is made, and then often lies where the last one was
+    code = compile(open(f"{HERE}/part{k}.py").read(), f"{HERE}/part{k}.py", "exec")
+    exec(code, {"until": time.perf_counter() + 0.06, "clock": time.perf_counter})
+    del code
+"""
+
+
 @unittest.skipUnless(READY, "needs a Mac with an Apple chip and clang")
 class Whole(unittest.TestCase):
+    def test_python_code_in_the_place_of_freed_code_keeps_its_own_name(self):
+        here = Path(self.tmp.name).resolve() / "parts"
+        here.mkdir()
+        for k in range(8):
+            (here / f"part{k}.py").write_text("while clock() < until:\n    pass\n")
+        (here / "all.py").write_text(MODULES.replace("{HERE}", str(here)))
+        got = subprocess.run([sys.executable, "-c", """if True:
+            import sys
+            from pathlib import Path
+            sys.path.insert(0, sys.argv[1])
+            import backends
+            backends.load("cpu")
+            from whole import explain, records
+            starter, library = explain.build()
+            logs = Path(sys.argv[2]) / "logs"
+            logs.mkdir()
+            explain.run([starter, "plain", str(logs.parent / "c"), sys.executable, sys.argv[3]], dict(explain.watching(logs), PERF_WHOLE_ADD=str(library)))
+            names = {Path(c[0]).name for p in records.folder(logs) for c in p.codes.values()}
+            print(*sorted(n for n in names if n.startswith("part")))
+            """, str(HERE.parents[1]), str(here), str(here / "all.py")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(got.stdout.split(), [f"part{k}.py" for k in range(8)], got.stderr[-600:])
+
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
