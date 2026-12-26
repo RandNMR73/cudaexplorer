@@ -19,6 +19,7 @@ from .recorder import git
 from .store import Refused, Store, program_of
 
 STEPS = (10, 20, 40)                # pairs of runs after which it is judged; the chance of a false word is shared out over them
+NAMING = 120                        # s: how much longer it may run the versions to find out which function changed, once it is known that the whole did
 NOTHING = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "filter.lfs.smudge=cat", "-c", "filter.lfs.required=false", "-c", "submodule.recurse=false")
 
 
@@ -150,6 +151,11 @@ def decided(d, limit, by) -> str | None:
     return None
 
 
+def named(d, rows) -> bool:
+    """Whether more runs would tell nothing more about which function changed: one is sure, or these runs say nothing about functions."""
+    return any(f["sure"] for f in d["functions"]) or not any(p.get("lines") for p in rows)
+
+
 def guard(command, against, folder=".", limit=0.03, build=None, by="auto", minutes=10.0, one_run=300.0, keep=True, say=lambda s: None, light=True, order=None) -> dict:
     """Is the folder as it is now slower than `against` by more than `limit`? {verdict: slower | ok | can't tell, reason, ...}"""
     until = time.time() + minutes * 60
@@ -159,14 +165,16 @@ def guard(command, against, folder=".", limit=0.03, build=None, by="auto", minut
         old = trees.commit(against)
         if new == old:
             raise Refused(f"{against} is the version you have now, and nothing is changed. Name an earlier one, such as HEAD~1 or main.")
-        pairs, one, two, got, looks = Pairs(trees, command, one_run, order, light), [], [], None, 0
+        pairs, one, two, got, looks, late = Pairs(trees, command, one_run, order, light), [], [], None, 0, None
         for n in STEPS:
             say(f"Running each version {n - len(one)} times in turns...")
-            whole = pairs.more(old, new, one, two, n - len(one), until)
+            whole = pairs.more(old, new, one, two, n - len(one), late or until)
             looks += 1
             got = changed.compare(one, two, limit, stats.SURE / len(STEPS))
             side = decided(got, limit, by)
-            if side or not whole:
+            if side:                                # known. When it is slower but no function is sure yet, short runs need more of them
+                late = min(until, late or time.time() + NAMING)
+            if not whole or side and (side == "under" or named(got, two)) or late and time.time() > late:
                 break
         side = decided(got, limit, by)
         used = "instructions" if side and (by == "instructions" or got["conditions"] or not got["time"] or got["time"]["beyond"] is None) else "time"
@@ -215,15 +223,17 @@ def bisect(command, good, bad="HEAD", folder=".", build=None, by="auto", one_run
             raise Refused(f"{good} doesn't come before {bad}.")
         pairs, said, tried = Pairs(trees, command, one_run, order, light), {}, []
 
-        def against(c, base, settle):
-            """The comparison of c with base, after as many pairs as it takes for `settle` to give an answer."""
-            one, two, d, x = [], [], None, None
+        def against(c, base, settle, name=False):
+            """The comparison of c with base, after as many pairs as it takes for `settle` to give an answer, and with `name` for a function to be sure, for as long as NAMING allows."""
+            one, two, d, x, late = [], [], None, None, None
             for n in STEPS:
-                pairs.more(base, c, one, two, n - len(one))
+                pairs.more(base, c, one, two, n - len(one), late)
                 d = changed.compare(one, two, limit or 0.0, stats.SURE / len(STEPS))
                 x = settle(d)
                 if x is not None:
-                    break
+                    late = late or time.time() + NAMING
+                    if not name or named(d, two) or time.time() > late:
+                        break
             return d, x
 
         def slower(d):
@@ -275,7 +285,7 @@ def bisect(command, good, bad="HEAD", folder=".", build=None, by="auto", one_run
                "skipped": [{"commit": line[i], "why": w} for i, w in sorted(skipped.items())], "commit": None, "candidates": left, "confirmed": False, "change": None, "noisy": unsure}
         if len(left) == 1:
             c = left[0]
-            d, x = against(c, before, slower)
+            d, x = against(c, before, slower, name=True)
             why = changed.commits(d, [{"facts": {}}], [{"facts": {}}], str(trees.root), before, c)
             out.update(commit=c, subject=git(trees.root, "log", "-1", "--format=%s", c) or "", confirmed=x is not None, change=d, commits=why)
             parents = (git(trees.root, "rev-list", "--parents", "-n", "1", c) or "").split()[2:]

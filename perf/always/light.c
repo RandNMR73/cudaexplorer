@@ -8,7 +8,6 @@
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
 #include <mach/mach_time.h>
-#include <math.h>
 #include <os/lock.h>
 #include <pthread.h>
 #include <signal.h>
@@ -350,6 +349,7 @@ static void refresh(void) {
     if (py) python_threads(main_self, python_is);
 }
 
+static uint64_t loaded;                         // when the program was about to begin
 static void *look(void *arg) {
     (void)arg;
     pthread_setname_np("perf-light");
@@ -361,17 +361,20 @@ static void *look(void *arg) {
     if (thread_info(looker, THREAD_IDENTIFIER_INFO, (thread_info_t)&id, &c)) return 0;
     handle_to_self = (int64_t)(uintptr_t)pthread_self() - (int64_t)id.thread_handle;
     count = 0;
-    uint64_t least = 20 * MS, gap = least, random = mach_absolute_time() | 1, stamped = 0, before = 0, checked = mach_absolute_time(), spent = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+    uint64_t slot = 0, was_gap = 0, least = 20 * MS, gap = least, random = 0, stamped = 0, before = 0, checked = mach_absolute_time(), spent = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID);
+    arc4random_buf(&random, sizeof random);
+    random |= 1;
     const char *e = getenv("PERF_LIGHT_MS");
     if (e && atoi(e) > 0) least = gap = atoi(e) * MS;
     for (uint32_t i = 0; on; i++) {
         os_unfair_lock_lock(&file_lock);
         if (!on) { os_unfair_lock_unlock(&file_lock); break; }
         if (i % 8 == 0) refresh();
-        uint64_t since = i ? gap * 125 / 3 : 0;
+        // the first look stands for the time it took this thread to start, or what the program does first would get too little
+        uint64_t begun = mach_absolute_time() - loaded, stretch = i ? gap : begun < 5 * least ? begun : 5 * least, since = stretch * 125 / 3;
         for (int k = count - 1; k >= 0; k--) look_at(k, since);
         head_->looks++;
-        head_->planned += gap * 125 / 3;
+        head_->planned += since;
         head_->interval = gap;
         uint64_t t = mach_absolute_time();
         if (t - stamped > 100 * MS) { stamp(); stamped = t; }
@@ -396,10 +399,12 @@ static void *look(void *arg) {
             checked = t;
         }
         random ^= random << 13; random ^= random >> 7; random ^= random << 17;
-        // Gaps of any length, each as likely as if looks fell like rain (an exponential distribution). Nearly even ones keep step with a program that has about the same rhythm, and then see the same
-        // part of its work for seconds on end.
-        double wait = -log(((random >> 12) + 1) / 4503599627370497.0) * gap;
-        mach_wait_until(mach_absolute_time() + (uint64_t)(wait < 5.0 * gap ? wait : 5.0 * gap));
+        // One look in each stretch of a gap's length, at any moment of it. Even gaps keep step with a program that has about the same rhythm, and then see the same part of its work for seconds on end.
+        // Gaps of any length don't, but by chance they see much more of one part than of another: in a run of 0.1 s three times as much chance as this.
+        slot += slot ? was_gap : t;
+        if (t > slot + gap) slot = t;               // woken so late that whole stretches went by
+        was_gap = gap;
+        mach_wait_until(slot + (uint64_t)((random >> 12) / 4503599627370496.0 * gap));
     }
     return 0;
 }
@@ -429,6 +434,7 @@ static void start_looking(void) {
     pthread_attr_t a;
     pthread_attr_init(&a);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+    loaded = mach_absolute_time();
     if (pthread_create(&p, &a, look, 0)) on = 0;
     pthread_attr_destroy(&a);
     pthread_sigmask(SIG_SETMASK, &had, 0);

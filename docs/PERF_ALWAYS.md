@@ -18,7 +18,7 @@ The page is `/profile/time.html` (**Over time** on the program profiler). Agents
 
 ## Recording
 
-About every 20 ms, at random moments, the recorder looks at every thread. One that has a core stands for the time between looks, one that sleeps or waits for a core for nothing, and the sums are scaled to the processor time the
+Once in every 20 ms, at a random moment of them, the recorder looks at every thread. One that has a core stands for the time between looks, one that sleeps or waits for a core for nothing, and the sums are scaled to the processor time the
 kernel counted. Work the looks can't have seen, such as threads that lived for a moment, is shown as that and isn't shared out. A few looks say little: one minute of a program that works a fifth of the
 time has some 400 at its work, so a function with half of it is known to about 5 points.
 On a crowded Mac there are fewer looks: at a load of 30 to 300, parts with 12.5% each came out at 5 to 18% in single recordings of 9 s. It reads the
@@ -49,7 +49,8 @@ To put a job on many devices in, call `always.store.Store.put(run, start, progra
 - Rare slow runs are tested by themselves: the usual run can be as fast as ever. It takes many runs: a slow run in 15 is found nearly always with 250 on a side, about half the time with 150.
 - A change that only moves time between functions is reported as that.
 
-Functions and lines are named when their change stands out from the noise; then the commits between the two versions that touched those lines. `guard` and `bisect` build each version in a temporary git
+Functions and lines are named when their change stands out from the noise. In short runs that takes more of them than the verdict: a run of 0.1 s is looked at some 90 times and tells a function's part to
+about 3 points on a busy Mac. So `guard` and `bisect` go on for up to 40 pairs, and at most 2 minutes longer, until a function is sure. When none is, none is named as sure. Then the commits between the two versions that touched those lines. `guard` and `bisect` build each version in a temporary git
 worktree with hooks off. Your checkout, index and stash aren't touched. Uncommitted changes count, but files git doesn't know don't: `--build` can make them. A commit that doesn't build is left out and listed.
 
 ## A program that is running already

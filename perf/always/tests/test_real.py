@@ -128,7 +128,11 @@ for k in range(8):
         """The recorder is killed: its program ends by itself, and the next command that records finds what was left."""
         subprocess.run(["clang", "-O2", "-g", str(PLANTED / "split.c"), "-o", str(self.tmp / "split")], check=True)
         p = subprocess.Popen([sys.executable, str(EXPLORER), "record", "--run", "./split", "8000"], cwd=self.tmp, env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        time.sleep(4)
+        for _ in range(300):                        # on a busy Mac it takes a while to begin
+            if list((self.tmp / "home/recordings").glob("*/*.live")):
+                break
+            time.sleep(0.1)
+        time.sleep(2)
         p.kill()
         p.wait()
         def runs(pid):

@@ -110,7 +110,7 @@ def compare(a, b, limit=0.0, alpha=stats.SURE) -> dict:
         if w and w["verdict"] != UNSURE:
             more = w["ratio"]["value"] - 1
             out["notes"].append(f"It does {abs(more):.1%} {'more' if more > 0 else 'less'} work, counted in instructions. That count doesn't depend on how busy the Mac is.")
-    out["functions"] = functions(a, b, turns, out)
+    out["functions"] = functions(a, b, turns, out, alpha)
     sure = [f for f in out["functions"] if f["sure"]]
     if out["verdict"] == UNSURE and any(f["change"] > 0 for f in sure) and any(f["change"] < 0 for f in sure) and not (w and w["verdict"] != UNSURE):
         out["moved"] = True
@@ -118,7 +118,7 @@ def compare(a, b, limit=0.0, alpha=stats.SURE) -> dict:
     return out
 
 
-def functions(a, b, turns, out) -> list:
+def functions(a, b, turns, out, alpha=stats.SURE) -> list:
     """The functions whose cost changed, the largest change first, with their lines. Cost is the run's total, shared out by where the samples fell: instructions when they are known, because
     then a slow moment of the Mac isn't in it."""
     rows = [[(p, p["lines"]) for p in side if p.get("lines")] for side in (a, b)]
@@ -147,7 +147,7 @@ def functions(a, b, turns, out) -> list:
         if k[3 - 1] != "part":
             table[k] = ([e.get(k, 0.0) for e in sides[0]], [e.get(k, 0.0) for e in sides[1]])
     whole = max(statistics.fmean(sum(e.values()) for e in side) for side in sides)
-    got = stats.each(table, turns, least=MIN_SHARE * whole)
+    got = stats.each(table, turns, alpha, least=MIN_SHARE * whole)
     if not got:                                     # one or two on a side: only the error of the samples themselves is known, never how much two runs differ
         n = [sum(p["facts"].get("samples") or p["amounts"].get("looks") or 0 for p, _ in side) for side in rows]
         for k, (x, y) in table.items():

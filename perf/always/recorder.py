@@ -103,7 +103,7 @@ class Box:
     def windows(self, last=False) -> list:
         """The finished ones. last: wait a moment for those that are being closed."""
         until = time.time() + 1.0
-        while last and any(self.folder.glob("*.live")) and time.time() < until:
+        while last and set(self.folder.glob("*.live")) - set(finished(self.folder)) and time.time() < until:         # the file of a program that has ended keeps this name
             time.sleep(0.05)
         out = []
         for f in finished(self.folder):
@@ -276,8 +276,8 @@ def pick_up(store):
 
 # --- one run for a comparison (bench.py) ---
 
-def once(command, cwd, most=None, light=True, every=5) -> dict:
-    """Run it one time and give a piece as store.py would, with its lines, but keep nothing."""
+def once(command, cwd, most=None, light=True, every=1) -> dict:
+    """Run it one time and give a piece as store.py would, with its lines, but keep nothing. It looks twenty times as often as `record`: such a run is often short, and both versions pay the same."""
     before, heat = os.getloadavg()[0], advice.heat() or 0
     with tempfile.TemporaryDirectory(prefix="perf-once-") as tmp, open(Path(tmp) / "output", "w+b") as said:
         if can():
