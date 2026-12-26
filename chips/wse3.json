@@ -1,0 +1,1680 @@
+{
+ "id": "wse3",
+ "name": "WSE-3",
+ "maker": "Cerebras",
+ "kind": "accelerator",
+ "page": null,
+ "about": "Cerebras' third wafer-sized chip, 2024, sold in the CS-3: 900,000 small cores in a grid, each with 48 KB of its own memory and a router. There is no shared memory and no HBM; data moves as 32-bit messages between neighbours. Nothing here was measured on this Mac: each number says who published it.",
+ "units": [
+  {
+   "id": "die",
+   "name": "Die",
+   "parent": null,
+   "count": 84,
+   "about": "One exposure of the wafer. Links cross the lines between dies, so software sees one even grid."
+  },
+  {
+   "id": "pe",
+   "name": "Processing element (PE)",
+   "parent": "die",
+   "count": 10700,
+   "about": "A core, its memory and its router. The count for each die is rounded."
+  },
+  {
+   "id": "ce",
+   "name": "Compute engine",
+   "parent": "pe",
+   "count": 1,
+   "about": "Runs one task at a time, and vector instructions in the background as microthreads."
+  },
+  {
+   "id": "simd",
+   "name": "Vector unit",
+   "parent": "ce",
+   "count": 1,
+   "about": "Works on 16-bit numbers eight at a time, 32-bit ones four at a time."
+  },
+  {
+   "id": "mem",
+   "name": "Local memory",
+   "parent": "pe",
+   "count": 1,
+   "about": "Holds the code and all data of this core. No other core can address it."
+  },
+  {
+   "id": "cache",
+   "name": "Local cache",
+   "parent": "pe",
+   "count": 1,
+   "about": "512 bytes beside the memory. Named on one slide and nowhere else."
+  },
+  {
+   "id": "router",
+   "name": "Router",
+   "parent": "pe",
+   "count": 1,
+   "about": "Five links: four neighbours and its own core. It forwards messages without waking the core."
+  },
+  {
+   "id": "queue",
+   "name": "Queues",
+   "parent": "pe",
+   "count": null,
+   "about": "Buffers between router and core, 8 in and 8 out. Each is tied to one colour."
+  },
+  {
+   "id": "io",
+   "name": "Wafer input and output",
+   "parent": null,
+   "count": 1,
+   "about": "Ethernet to the hosts and to other systems, entering at the west and east edges."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 900000,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": null,
+   "name": "Largest grid used by a program",
+   "value": 825846,
+   "unit_of": "cores",
+   "kind": "modelled",
+   "source": "https://arxiv.org/pdf/2612.37149",
+   "note": "742 x 1,113, in a paper on conjugate gradients. The rest carries input and output or stays spare."
+  },
+  {
+   "unit": null,
+   "name": "Silicon",
+   "value": 46225,
+   "unit_of": "mm2",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": null,
+   "name": "Transistors",
+   "value": "4 trillion",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "TSMC 5 nm",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": null,
+   "name": "Peak for AI, by the maker",
+   "value": 125,
+   "unit_of": "PFLOP/s",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "The slides don't say for which type, or whether skipped zeros count."
+  },
+  {
+   "unit": null,
+   "name": "Peak on dense 16-bit numbers",
+   "value": 12.6,
+   "unit_of": "PFLOP/s",
+   "kind": "modelled",
+   "source": "https://sdk.cerebras.ai/csl/language/appendix",
+   "note": "Worked out: 900,000 cores x 8 multiply-adds x 2 at 875 MHz. A tenth of the maker's 125, so that figure must count something else, perhaps zeros that are skipped."
+  },
+  {
+   "unit": null,
+   "name": "Peak on float32",
+   "value": 1.6,
+   "unit_of": "PFLOP/s",
+   "kind": "modelled",
+   "source": "https://arxiv.org/pdf/2605.07954",
+   "note": "900,000 cores x 2 operations at 875 MHz. The stencil paper reckons the same way: 0.858 PFLOP/s for 700x700 cores."
+  },
+  {
+   "unit": "ce",
+   "name": "Clock",
+   "value": 875,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2605.07954",
+   "note": "The authors' nominal figure. Cerebras publishes none."
+  },
+  {
+   "unit": "ce",
+   "name": "Clock",
+   "value": 750,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2612.37149",
+   "note": "Another paper, for the machine it used: confirmed by the vendor for that setup. So the clock isn't the same everywhere."
+  },
+  {
+   "unit": null,
+   "name": "Power of a CS-3",
+   "value": 23,
+   "unit_of": "kW",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2503.11698",
+   "note": "The whole system, from a comparison paper, not from Cerebras."
+  },
+  {
+   "unit": null,
+   "name": "Power of a CS-3, highest",
+   "value": 27,
+   "unit_of": "kW",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2612.37149",
+   "note": "The nameplate figure another paper cites."
+  },
+  {
+   "unit": null,
+   "name": "Power of all links between dies",
+   "value": 97,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "0.05 pJ a bit each way."
+  },
+  {
+   "unit": null,
+   "name": "Who schedules",
+   "value": "the program places work; hardware picks tasks",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "The programmer or compiler decides which core does what and lays out routes. In a core, hardware runs whichever task has its data."
+  },
+  {
+   "unit": null,
+   "name": "Broken cores",
+   "value": "routed around",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "Built-in spares. Software always sees an even grid."
+  },
+  {
+   "unit": "ce",
+   "name": "Threads of control",
+   "value": "1 task and up to 8 microthreads",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/microthreads_wse3",
+   "note": "A microthread runs one vector instruction in the background, usually waiting on a queue."
+  },
+  {
+   "unit": "ce",
+   "name": "Free microthreads",
+   "value": 6,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2605.07954",
+   "note": "The stencil paper found 6 usable, against the 8 the language offers. It doesn't say what holds the others."
+  },
+  {
+   "unit": "ce",
+   "name": "Task names",
+   "value": 64,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/task-ids",
+   "note": "0 to 63. Data tasks take 0 to 7 (one for each input queue) and local tasks 8 to 30."
+  },
+  {
+   "unit": "ce",
+   "name": "Tasks",
+   "value": "run to the end",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "Nothing interrupts a task. A long one holds up every message that waits for another."
+  },
+  {
+   "unit": "ce",
+   "name": "Priority of the main thread",
+   "value": "between medium and low",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/dsds",
+   "note": "Background work starts at high, so busy microthreads can starve the main thread unless the program changes this."
+  },
+  {
+   "unit": "ce",
+   "name": "Tasks that take turns",
+   "value": 2,
+   "unit_of": "pairs",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/builtins",
+   "note": "New in WSE-3: every Nth start runs another task."
+  },
+  {
+   "unit": "simd",
+   "name": "16-bit numbers",
+   "value": 8,
+   "unit_of": "operations/cycle",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "FP16 and bfloat16."
+  },
+  {
+   "unit": "simd",
+   "name": "8-bit integers",
+   "value": 16,
+   "unit_of": "operations/cycle",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "On the slide. The SDK's list of vector operations has none for 8 bits."
+  },
+  {
+   "unit": "simd",
+   "name": "16-bit float formats",
+   "value": "IEEE half, bfloat16, cbfloat16",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/types",
+   "note": "cbfloat16 has 6 bits of exponent and 9 of fraction. A program picks one of the three."
+  },
+  {
+   "unit": "simd",
+   "name": "Non-linear functions",
+   "value": "in hardware",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "The slide names fast instructions for them, without saying which or how fast."
+  },
+  {
+   "unit": "simd",
+   "name": "Zeros",
+   "value": "can be skipped",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "Sparse data needs no regular pattern. No rate is given."
+  },
+  {
+   "unit": "simd",
+   "name": "float32 multiply-add",
+   "value": "one at a time",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2605.07954",
+   "note": "fmacs and fmuls aren't in the SDK's list of vector operations. A 16-bit multiply with a 32-bit sum runs four wide."
+  },
+  {
+   "unit": "ce",
+   "name": "Pipeline depth and latencies",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives stages, or cycles for one instruction."
+  },
+  {
+   "unit": "ce",
+   "name": "Branches",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None describes a predictor or the price of a jump."
+  },
+  {
+   "unit": "ce",
+   "name": "Fetch and instruction buffer",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. Code lives in the same 48 KB. None says how it is fetched."
+  },
+  {
+   "unit": "cache",
+   "name": "What it holds",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. Only the slide mentions it, with its size."
+  },
+  {
+   "unit": "mem",
+   "name": "All cores together",
+   "value": 44,
+   "unit_of": "GB",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": "mem",
+   "name": "Bandwidth of all cores",
+   "value": 21,
+   "unit_of": "PB/s",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": "mem",
+   "name": "Bandwidth of one die",
+   "value": 255,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": "mem",
+   "name": "Bandwidth of one core",
+   "value": 23.3,
+   "unit_of": "GB/s",
+   "kind": "modelled",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "21 PB/s over 900,000 cores."
+  },
+  {
+   "unit": "mem",
+   "name": "In one cycle",
+   "value": "two reads and one write of 64 bits",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2605.07954",
+   "note": "From the stencil paper, on WSE-3: 192 bits."
+  },
+  {
+   "unit": "mem",
+   "name": "In one cycle",
+   "value": "two reads and one write of 32 bits",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/appendix",
+   "note": "The SDK's page covers WSE-2 and WSE-3 in one text and doesn't say which it means. Eight 16-bit multiply-adds need more than either figure, so data must also come from registers, queues or the cache."
+  },
+  {
+   "unit": "mem",
+   "name": "Rule for two reads",
+   "value": "different banks, counted modulo 4",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/appendix",
+   "note": "Banks are 16 bits wide and follow each other. Best: 32-bit aligned, and the two addresses 4 apart modulo 8."
+  },
+  {
+   "unit": "mem",
+   "name": "Slow case: stride of 8, 16, ...",
+   "value": 1,
+   "unit_of": "operations/cycle",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/appendix",
+   "note": "Every element is in the same bank."
+  },
+  {
+   "unit": "mem",
+   "name": "Slow case: stride of 7, 9, 15, ...",
+   "value": 2,
+   "unit_of": "operations/cycle",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/appendix"
+  },
+  {
+   "unit": "mem",
+   "name": "Slow case: stride of 4, 12, ...",
+   "value": "2 or 4 operations/cycle",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/appendix",
+   "note": "The page says two operations a cycle and a width of 4 in one sentence."
+  },
+  {
+   "unit": "mem",
+   "name": "Slow case: running out",
+   "value": "48 KB for code, data and buffers",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "A model or grid that doesn't fit must be spread over more cores or streamed in."
+  },
+  {
+   "unit": "mem",
+   "name": "Slow case: starved FIFOs",
+   "value": "waits, stops or faults",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/dsds",
+   "note": "The program picks what happens when a FIFO in memory is full or empty."
+  },
+  {
+   "unit": "router",
+   "name": "Message",
+   "value": 32,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "Cerebras calls it a wavelet. It also carries a 5-bit colour."
+  },
+  {
+   "unit": "router",
+   "name": "One hop",
+   "value": 1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "To a neighbour."
+  },
+  {
+   "unit": "router",
+   "name": "Colours",
+   "value": 24,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "Virtual channels, each with its own route. One that is stuck doesn't block another."
+  },
+  {
+   "unit": "router",
+   "name": "Colours that can change route while running",
+   "value": 16,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/builtins",
+   "note": "0 to 9, 12, 13, 16, 17, 20 and 21. On WSE-2 all can."
+  },
+  {
+   "unit": "router",
+   "name": "Route settings for one colour",
+   "value": 4,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/builtins",
+   "note": "Switched by messages as they pass."
+  },
+  {
+   "unit": "router",
+   "name": "Colours the host library takes",
+   "value": 3,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/tensor-streaming",
+   "note": "21, 22 and 23, and queues 0 and 1 for input."
+  },
+  {
+   "unit": "router",
+   "name": "Bandwidth of the fabric",
+   "value": 214,
+   "unit_of": "Pbit/s",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": "router",
+   "name": "Bandwidth of one router",
+   "value": 29.7,
+   "unit_of": "GB/s",
+   "kind": "modelled",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "214 Pbit/s over 900,000 cores. At 875 MHz about 34 bytes a cycle."
+  },
+  {
+   "unit": "router",
+   "name": "Fabric bandwidth in another paper",
+   "value": "215 PB/s",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2605.07954",
+   "note": "Eight times the slides' 214 Pbit/s: most likely bits written as bytes."
+  },
+  {
+   "unit": "die",
+   "name": "One die to its neighbours",
+   "value": 2880,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "The slide says 480 lanes of 24 Gb/s, which is 1,440 GB/s one way."
+  },
+  {
+   "unit": "die",
+   "name": "All links between dies",
+   "value": 242,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": "router",
+   "name": "Filters",
+   "value": "drop messages by count or index",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/builtins",
+   "note": "In the router, so the core isn't woken for data it doesn't need."
+  },
+  {
+   "unit": "queue",
+   "name": "Input queues 0 and 1",
+   "value": 8,
+   "unit_of": "words",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/dsds"
+  },
+  {
+   "unit": "queue",
+   "name": "Input queues 2 to 7",
+   "value": 4,
+   "unit_of": "words",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/dsds",
+   "note": "A receiver that is late by more than this holds up the route behind it."
+  },
+  {
+   "unit": "queue",
+   "name": "Output queues",
+   "value": 8,
+   "unit_of": "words",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/dsds",
+   "note": "Each of the eight."
+  },
+  {
+   "unit": "queue",
+   "name": "Two 16-bit numbers in a message",
+   "value": "only if asked for",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/dsds",
+   "note": "SIMD mode of the queue. Without it half the fabric is wasted on 16-bit data."
+  },
+  {
+   "unit": "queue",
+   "name": "Inputs from the fabric in one vector instruction",
+   "value": 1,
+   "unit_of": "at most",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/csl/language/dsds",
+   "note": "On WSE-3. Adding two streams takes a copy to memory first."
+  },
+  {
+   "unit": "router",
+   "name": "Sum over 1,113 cores, one number",
+   "value": 5300,
+   "unit_of": "cycles or more",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2612.37149",
+   "note": "Up to 5,600, about 7.4 us at 750 MHz. A two-level chain in that paper's own code."
+  },
+  {
+   "unit": "router",
+   "name": "Slow case: long chains",
+   "value": "every core on the way adds its delay",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2612.37149",
+   "note": "A one-level sum made a whole iteration 1.67 times slower than a two-level one."
+  },
+  {
+   "unit": "router",
+   "name": "Slow case: more cores",
+   "value": "no faster",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2612.37149",
+   "note": "One sparse matrix ran as fast on 135,000 cores as on 826,000: longer paths ate the gain."
+  },
+  {
+   "unit": null,
+   "name": "Atomics",
+   "value": "none needed",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+   "note": "No memory is shared; a core changes only its own."
+  },
+  {
+   "unit": null,
+   "name": "Barriers",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://sdk.cerebras.ai/csl/language/libraries",
+   "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None describes one. Programs wait for each other through messages."
+  },
+  {
+   "unit": "io",
+   "name": "To other systems",
+   "value": 1.2,
+   "unit_of": "Tbit/s",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+  },
+  {
+   "unit": "io",
+   "name": "Latency to another system",
+   "value": 5,
+   "unit_of": "us",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "Under this, with RDMA over Ethernet."
+  },
+  {
+   "unit": "io",
+   "name": "Channels to the host",
+   "value": 16,
+   "unit_of": "",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/tensor-streaming",
+   "note": "The most the SDK uses, on the west and east edges."
+  },
+  {
+   "unit": "io",
+   "name": "Channels that help",
+   "value": 8,
+   "unit_of": "about",
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/sdk-release-notes/sdk-rel-notes-cumulative",
+   "note": "Beyond this, copies get no faster."
+  },
+  {
+   "unit": "io",
+   "name": "Copies to the host",
+   "value": "column order beats row order",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://sdk.cerebras.ai/tensor-streaming",
+   "note": "For tensors spread over a rectangle of cores."
+  },
+  {
+   "unit": "io",
+   "name": "Slow case: one channel",
+   "value": "starves the wafer",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2604.27985",
+   "note": "A sparse product that fed all data through one corner was limited by it. Its authors spread the input over many rows."
+  },
+  {
+   "unit": "io",
+   "name": "Model of 70 billion weights",
+   "value": 4,
+   "unit_of": "wafers",
+   "kind": "documented",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "At 16 bits. Only activations cross between them: under 1% of the latency, by the maker."
+  },
+  {
+   "unit": "io",
+   "name": "Weights from outside",
+   "value": "streamed one layer at a time",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2503.11698",
+   "note": "For training. They live in MemoryX and pass through SwarmX."
+  },
+  {
+   "unit": "io",
+   "name": "Bandwidth between MemoryX and a wafer",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+   "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. The slides draw it without a number."
+  }
+ ],
+ "curves": [
+  {
+   "unit": "mem",
+   "name": "16-bit vector speed against stride",
+   "x": "stride, in elements",
+   "y": "operations a cycle",
+   "points": [
+    [
+     0,
+     8
+    ],
+    [
+     1,
+     8
+    ],
+    [
+     2,
+     8
+    ],
+    [
+     3,
+     8
+    ],
+    [
+     5,
+     8
+    ],
+    [
+     6,
+     8
+    ],
+    [
+     7,
+     2
+    ],
+    [
+     8,
+     1
+    ],
+    [
+     9,
+     2
+    ],
+    [
+     10,
+     8
+    ]
+   ],
+   "kind": "modelled",
+   "source": "https://sdk.cerebras.ai/csl/language/appendix",
+   "note": "The page's rules, put together with a width of 8. Stride 4 is left out, as the page contradicts itself. No clash between operands."
+  }
+ ],
+ "memory": [
+  {
+   "id": "store",
+   "name": "MemoryX",
+   "kind": "main",
+   "next": null,
+   "about": "A separate cabinet that keeps weights while a large model trains. SDK programs don't see it.",
+   "count": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. It depends on the installation."
+   },
+   "size": {
+    "value": 1099511627776,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2604.27985",
+    "note": "The authors say installations run from 1 TB to a few."
+   },
+   "bandwidth": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. The slides draw it without a number."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives a time."
+   }
+  },
+  {
+   "id": "sram",
+   "name": "Local memory",
+   "kind": "scratchpad",
+   "next": "store",
+   "about": "48 KB for each core, code included. The program places everything.",
+   "count": {
+    "value": 900000,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "One for each core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "No other core can read it."
+   },
+   "size": {
+    "value": 49152,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix"
+   },
+   "banks": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix",
+    "note": "6 KB each."
+   },
+   "line": {
+    "value": 2,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix",
+    "note": "The next 16 bits are in the next bank."
+   },
+   "bandwidth": {
+    "value": 24,
+    "unit": "bytes/cycle",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2605.07954",
+    "note": "Two reads and one write of 64 bits."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles."
+   }
+  },
+  {
+   "id": "cache",
+   "name": "Local cache",
+   "kind": "cache",
+   "next": "sram",
+   "about": "Named on a slide of 2024. The SDK never mentions it.",
+   "count": {
+    "value": 900000,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "One for each core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+   },
+   "size": {
+    "value": 512,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+   },
+   "line": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. Only the size is given."
+   },
+   "ways": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. Only the size is given."
+   },
+   "write": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. Only the size is given."
+   },
+   "replacement": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. Only the size is given."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. Only the size is given."
+   },
+   "bandwidth": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. Only the size is given."
+   }
+  }
+ ],
+ "cores": [
+  {
+   "id": "pe",
+   "name": "Processing element",
+   "about": "900,000 on the wafer, each with its own program.",
+   "order": "in"
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "router",
+   "core": "pe",
+   "stage": "front",
+   "name": "Router",
+   "kind_of": "unit",
+   "next": [
+    "inq"
+   ],
+   "takes": [
+    "receive",
+    "send"
+   ],
+   "about": "Passes messages between neighbours by colour, without the core.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "In each core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "A hop."
+   },
+   "width": {
+    "value": 32,
+    "unit": "bits",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "A message."
+   },
+   "size": {
+    "value": 24,
+    "unit": "colours",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None says how many messages it moves in a cycle over all links."
+   }
+  },
+  {
+   "id": "inq",
+   "core": "pe",
+   "stage": "front",
+   "name": "Input queues",
+   "kind_of": "queue",
+   "next": [
+    "picker",
+    "ut"
+   ],
+   "takes": [
+    "receive"
+   ],
+   "about": "Messages wait here until a task or a microthread takes them. A full one stops its colour.",
+   "count": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "size": {
+    "value": 4,
+    "unit": "words",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/dsds",
+    "note": "Queues 0 and 1 hold 8.",
+    "least": true
+   }
+  },
+  {
+   "id": "picker",
+   "core": "pe",
+   "stage": "front",
+   "name": "Task picker",
+   "kind_of": "width",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "Chooses the next task among those that are activated and not blocked, once the last one has ended.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "In each core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "size": {
+    "value": 64,
+    "unit": "task names",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/task-ids"
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Cerebras says a core reacts to a message within a few cycles. Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None is more exact."
+   }
+  },
+  {
+   "id": "ut",
+   "core": "pe",
+   "stage": "front",
+   "name": "Microthreads",
+   "kind_of": "table",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "simd16",
+    "simd32",
+    "mixed",
+    "mul32",
+    "receive",
+    "send",
+    "move"
+   ],
+   "about": "Background vector instructions. Each waits for its queue and takes free cycles.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "In each core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "size": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/microthreads_wse3",
+    "note": "The stencil paper found 6 free."
+   }
+  },
+  {
+   "id": "prio",
+   "core": "pe",
+   "stage": "front",
+   "name": "Who goes first",
+   "kind_of": "rule",
+   "next": [
+    "issue"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "High, medium or low for each microthread. The main thread sits between medium and low unless changed.",
+   "cases": [
+    {
+     "text": "A ready high-priority microthread against the main thread",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://sdk.cerebras.ai/csl/language/dsds",
+     "note": "The SDK says hardware favours the higher one, not how often the other still gets a turn."
+    }
+   ]
+  },
+  {
+   "id": "issue",
+   "core": "pe",
+   "stage": "front",
+   "name": "Fetch and issue",
+   "kind_of": "width",
+   "next": [
+    "gpr",
+    "dsr"
+   ],
+   "takes": [
+    "all"
+   ],
+   "about": "One stream of instructions. A vector instruction keeps the unit busy until its whole length is done.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "In each core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives instructions a cycle, or says whether scalar and vector work overlap."
+   },
+   "order": "in"
+  },
+  {
+   "id": "gpr",
+   "core": "pe",
+   "stage": "middle",
+   "name": "General registers",
+   "kind_of": "table",
+   "next": [
+    "alu"
+   ],
+   "takes": [
+    "int",
+    "branch"
+   ],
+   "about": "For scalars and addresses.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "In each core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "size": {
+    "value": 16,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf"
+   },
+   "width": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. The slide gives no width."
+   }
+  },
+  {
+   "id": "dsr",
+   "core": "pe",
+   "stage": "middle",
+   "name": "Data structure registers",
+   "kind_of": "table",
+   "next": [
+    "alu",
+    "ports"
+   ],
+   "takes": [
+    "simd16",
+    "simd32",
+    "mixed",
+    "mul32",
+    "move",
+    "receive",
+    "send"
+   ],
+   "about": "Each describes a whole operand: where it starts, how long, which stride, or which queue. They stand in for loops.",
+   "count": {
+    "value": 3,
+    "unit": "files",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/dsrs",
+    "note": "One for destinations and two for sources."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "size": {
+    "value": 48,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "All together. Loading them costs instructions, so very short vectors gain little."
+   }
+  },
+  {
+   "id": "clash",
+   "core": "pe",
+   "stage": "middle",
+   "name": "Bank conflicts",
+   "kind_of": "rule",
+   "next": [
+    "ports"
+   ],
+   "takes": [
+    "simd16",
+    "simd32",
+    "mixed",
+    "mul32",
+    "move"
+   ],
+   "about": "Two reads in one cycle must come from banks that differ modulo 4.",
+   "cases": [
+    {
+     "text": "Operands 32-bit aligned and 4 apart modulo 8",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://sdk.cerebras.ai/csl/language/appendix",
+     "note": "Full width."
+    },
+    {
+     "text": "Both reads in the same bank modulo 4",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://sdk.cerebras.ai/csl/language/appendix",
+     "note": "Vector width is lost. The page doesn't say how many cycles it costs."
+    }
+   ]
+  },
+  {
+   "id": "ports",
+   "core": "pe",
+   "stage": "back",
+   "name": "Memory ports",
+   "kind_of": "unit",
+   "next": [
+    "alu"
+   ],
+   "takes": [
+    "load",
+    "store",
+    "simd16",
+    "simd32",
+    "mixed",
+    "mul32",
+    "move"
+   ],
+   "about": "Two reads and a write in each cycle.",
+   "count": {
+    "value": 3,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix",
+    "note": "Two for reads, one for writes."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "width": {
+    "value": 8,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2605.07954",
+    "others": [
+     {
+      "value": 4,
+      "unit": "bytes",
+      "kind": "documented",
+      "source": "https://sdk.cerebras.ai/csl/language/appendix",
+      "note": "The SDK's page, for WSE-2 and WSE-3 together."
+     }
+    ]
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "accesses/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix",
+    "note": "Each."
+   }
+  },
+  {
+   "id": "alu",
+   "core": "pe",
+   "stage": "back",
+   "name": "Vector and scalar arithmetic",
+   "kind_of": "unit",
+   "next": [
+    "outq"
+   ],
+   "takes": [
+    "simd16",
+    "simd8",
+    "simd32",
+    "mixed",
+    "mul32",
+    "shift",
+    "special",
+    "int"
+   ],
+   "about": "Eight 16-bit lanes. 32-bit additions use them in pairs.",
+   "count": {
+    "value": 1,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "In each core."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "width": {
+    "value": 8,
+    "unit": "16-bit numbers",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Or 16 of 8 bits."
+   },
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "vector steps/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix",
+    "note": "At full width when no banks clash."
+   }
+  },
+  {
+   "id": "outq",
+   "core": "pe",
+   "stage": "end",
+   "name": "Output queues",
+   "kind_of": "queue",
+   "next": [],
+   "takes": [
+    "send"
+   ],
+   "about": "Hold messages until the router takes them.",
+   "count": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/dsds"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+   },
+   "size": {
+    "value": 8,
+    "unit": "words",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/dsds"
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "simd16",
+   "core": "pe",
+   "name": "16-bit add, multiply, multiply-add",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 8,
+    "unit": "operations/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix"
+   },
+   "example": "@fmach"
+  },
+  {
+   "id": "simd8",
+   "core": "pe",
+   "name": "8-bit integer",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 16,
+    "unit": "operations/cycle",
+    "kind": "documented",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "From the slide. The SDK has no builtin for it."
+   }
+  },
+  {
+   "id": "simd32",
+   "core": "pe",
+   "name": "float32 add, subtract, max",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 4,
+    "unit": "operations/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix"
+   },
+   "example": "@fadds"
+  },
+  {
+   "id": "mixed",
+   "core": "pe",
+   "name": "16-bit multiply, 32-bit sum",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 4,
+    "unit": "operations/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix"
+   },
+   "example": "@fmachs"
+  },
+  {
+   "id": "mul32",
+   "core": "pe",
+   "name": "float32 multiply, multiply-add",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "operations/cycle",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2605.07954",
+    "note": "The paper reckons with two operations a cycle for each core, and says these have no vector form."
+   },
+   "example": "@fmacs"
+  },
+  {
+   "id": "shift",
+   "core": "pe",
+   "name": "16-bit shifts",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 4,
+    "unit": "operations/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix"
+   },
+   "example": "@sll16"
+  },
+  {
+   "id": "move",
+   "core": "pe",
+   "name": "Copy of 16-bit numbers",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 8,
+    "unit": "operations/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix"
+   },
+   "example": "@mov16"
+  },
+  {
+   "id": "special",
+   "core": "pe",
+   "name": "Non-linear functions",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "The slide calls them fast. Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives a rate."
+   }
+  },
+  {
+   "id": "int",
+   "core": "pe",
+   "name": "Scalar integer",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives a rate."
+   }
+  },
+  {
+   "id": "branch",
+   "core": "pe",
+   "name": "Branch",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives a rate."
+   }
+  },
+  {
+   "id": "load",
+   "core": "pe",
+   "name": "Load",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "loads/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix"
+   }
+  },
+  {
+   "id": "store",
+   "core": "pe",
+   "name": "Store",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives cycles for an instruction."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "stores/cycle",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/csl/language/appendix"
+   }
+  },
+  {
+   "id": "send",
+   "core": "pe",
+   "name": "Send to a neighbour",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "In the router, for each hop."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives messages a cycle from core to router."
+   }
+  },
+  {
+   "id": "receive",
+   "core": "pe",
+   "name": "Take a message",
+   "latency": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Cerebras says within a few cycles."
+   },
+   "rate": {
+    "value": null,
+    "kind": "unknown",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Read: Cerebras' SDK documentation, its Hot Chips 2024 slides and three papers that ran code on a CS-3. None gives a rate."
+   }
+  }
+ ],
+ "start": {
+  "Core": "cache"
+ }
+}
