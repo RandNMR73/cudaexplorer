@@ -8,5 +8,5 @@
   "period_ns": 20,
   "small": "grid (GRID=2)",
   "program": "kernels/square.matmul",
-  "stages": {"gates": {"top": "chip"}}
+  "stages": {"gates": {"top": "chip"}, "prove": {"block": "chip"}}
 }
