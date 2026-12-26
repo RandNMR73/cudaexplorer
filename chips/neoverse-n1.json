@@ -729,7 +729,7 @@
    ],
    "width": {
     "value": 1,
-    "unit": "taken jumps a cycle",
+    "unit": "taken jump a cycle",
     "kind": "documented",
     "source": "https://hc33.hotchips.org/assets/program/conference/day1/20210818_Hotchips_NeoverseN2.pdf",
     "note": "It looks at 8 instructions a cycle."

@@ -784,7 +784,7 @@
    ],
    "width": {
     "value": 1,
-    "unit": "taken jumps a cycle",
+    "unit": "taken jump a cycle",
     "kind": "documented",
     "source": "https://www.agner.org/optimize/microarchitecture.pdf",
     "by": "Agner Fog"
