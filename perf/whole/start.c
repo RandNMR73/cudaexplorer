@@ -67,6 +67,7 @@ static int plain(const char *out, char **cmd) {
         V("cycles", r.ri_cycles); V("p_cycles", r.ri_pcycles); V("instructions", r.ri_instructions);
         V("pageins", r.ri_pageins); V("disk_read", r.ri_diskio_bytesread); V("disk_written", r.ri_diskio_byteswritten);
         V("interrupt_wakeups", r.ri_interrupt_wkups); V("energy_nj", r.ri_energy_nj); V("p_energy_nj", r.ri_penergy_nj);
+        V("p_instructions", r.ri_pinstructions); V("peak_bytes", r.ri_lifetime_max_phys_footprint);
     }
     fclose(f);
     return WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);

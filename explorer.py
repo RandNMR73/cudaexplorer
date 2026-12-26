@@ -17,6 +17,7 @@ Why is it slow
     python3 explorer.py history | compare | hardware    the saved answers, two of them side by side, and what can be explained here
     python3 explorer.py flame [ID]            where memory and time went in a whole program, by path of calls (docs/PERF_WHOLE.md)
     python3 explorer.py next | optimize | try | attempts | goals | limit | finish    make it faster step by step, up to the hardware's limit, each gain checked and timed (docs/OPTIMIZE.md)
+    python3 explorer.py causal | scaling | sweep | experiments    what a faster line, more threads, larger input or another setting would change (docs/PERF_CAUSAL.md)
     python3 explorer.py timeline FILE         every SM, warp or thread over time, what ended each wait, and what set the run's length (docs/TIMELINE.md)
     python3 explorer.py job FOLDER            one job on many GPUs, chips or processes: who holds up the others, exchanges, links, what to fix first (docs/PERF_JOB.md)
     python3 explorer.py launch FILE [VIEW]    inside one launch of a CUDA kernel: warps, lanes, memory, caches, registers, units, slots (docs/LAUNCH.md)
@@ -64,7 +65,7 @@ import shlex
 import sys
 from pathlib import Path
 
-FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "limit": "perf", "finish": "perf", "flame": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "chip", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch", "job": "job", "roofline": "roofline", "layout": "layout", "data": "layout", "parallel": "layout"}.get((sys.argv[1:2] or [""])[0], "cpu")
+FOLDER = {"why": "perf", "history": "perf", "compare": "perf", "hardware": "perf", "next": "perf", "optimize": "perf", "try": "perf", "attempts": "perf", "goals": "perf", "limit": "perf", "finish": "perf", "flame": "perf", "causal": "perf", "scaling": "perf", "sweep": "perf", "experiments": "perf", "lower": "lower", "isa": "isa", "chips": "chips", "ask": "chips", "rtl": "perf", "chip": "chip", "embedded": "embedded", "forensics": "forensics", "timeline": "timeline", "launch": "launch", "job": "job", "roofline": "roofline", "layout": "layout", "data": "layout", "parallel": "layout"}.get((sys.argv[1:2] or [""])[0], "cpu")
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / FOLDER))                                  # whose cli.py answers
 
@@ -122,6 +123,8 @@ elif sys.argv[1:2] == ["rtl"]:
 
     def main():
         return importlib.import_module("perf_backend_rtl.cli").main(sys.argv[2:] or ["--help"])
+elif sys.argv[1:2] in (["causal"], ["scaling"], ["sweep"], ["experiments"]):
+    from gains import main
 elif FOLDER == "cpu" and control.verb(sys.argv[1:]) in control.VERBS:
     main = control.main                                                 # starting and stopping needs none of the explorers
 else:

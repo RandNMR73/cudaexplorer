@@ -284,7 +284,7 @@ def power(k, plan, command) -> dict | None:
 def page(k, plan, command, by_energy=None) -> dict:
     rec, r = k["record"], k["request"]
     way, found = path(k), groups(k)
-    return named({"id": k["id"], "when": k["when"], "title": title(k), "busy": busy(rec), "program": is_program(k), "folder": r.get("folder"), "function": rec["subject"]["function"], "again": again(k),
+    return named({"id": k["id"], "when": k["when"], "title": title(k), "busy": busy(rec), "program": is_program(k), "folder": r.get("folder"), "command": r.get("command") or None, "function": rec["subject"]["function"], "again": again(k),
             "backend": rec["backend"], "target": rec["target"], "inputs": rec["workload"]["inputs"], "generated": rec["workload"]["generated"], "answer": rec["answer"], "metric": rec["metric"],
             "flags": flags(rec), "caveats": [c for c in rec["caveats"] if c not in flags(rec)], "groups": found, "absent": not_looked_at(k),
             "first": bottleneck(k, plan), "path": way, "lines": sorted(rec["lines"], key=lambda x: -x["share"]), "links": links(k, way["known"]),

@@ -271,10 +271,10 @@
     tabs("earlier"); $("out").scrollTop = 0;
   }
 
-  const TABS = [["cause", "Cause"], ["source", "Source"], ["overheads", "Overheads"], ["units", "Hardware"], ["earlier", "Earlier"]];
+  const TABS = [["cause", "Cause"], ["source", "Source"], ["overheads", "Overheads"], ["units", "Hardware"], ["earlier", "Earlier"], ["gain", "What if"]];
   function side() {
-    if (!S) return $("out").replaceChildren(h("div", { class: "in" }));
-    const body = A ? { cause, source: code, overheads, units, earlier }[tab]() : earlier();
+    if (!S || (!A && !["earlier", "gain"].includes(tab))) return $("out").replaceChildren(h("div", { class: "in" }, S ? [earlier()].flat(3).filter(Boolean) : []));
+    const body = { cause, source: code, overheads, units, earlier, gain: () => Gain.view(A, () => tab === "gain" && side()) }[tab]();
     $("out").replaceChildren(tab === "source" ? body : h("div", { class: "in" }, [body].flat(3).filter(Boolean)));
   }
 
@@ -426,7 +426,7 @@
   function about() {
     $("about").replaceChildren(h("div", { class: "help" }, h("h2", {}, "Profiler"), h("p", {}, "Every answer of `why`: whole programs and single functions, on any hardware here. From the top: the biggest bottleneck, what changed since the run before, all the time by cause, the path through the run, and what to try. Each level adds up to the one above it."),
       h("h3", {}, "Words"), h("dl", {}, [["Held up", "The part of the run in which nothing else moved forward because of this."], ["At most", "Arithmetic: something can't save more time than it takes. It is no prediction, and a part of the program's own time, without this profiler's."], ["Predicted", "The profiler's own guess of a gain. Nobody has tried it."], ["Footprint", "What macOS counts as a program's memory: what it wrote to and hasn't given back. Files it only reads are not in it."], ["Still held at exit", "Memory nobody gave back before the end. It can be a leak, or something the program used until then."], ["Unexplained", "Time no evidence gives a name. It is never spread over the causes."], ["Measured, Sampled, …", "Where a number comes from. A modelled one is computed, not measured."]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])),
-      h("h3", {}, "Keys"), h("dl", {}, [["⌘K", "all commands"], ["[ and ]", "the piece of the path before and after"], ["1 to 5", "the tabs on the right"], ["Arrows, Enter, Escape", "in the graph of paths: move, zoom in, zoom out"], ["?", "this help"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])), h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close"))));
+      h("h3", {}, "Keys"), h("dl", {}, [["⌘K", "all commands"], ["[ and ]", "the piece of the path before and after"], ["1 to 6", "the tabs on the right"], ["Arrows, Enter, Escape", "in the graph of paths: move, zoom in, zoom out"], ["?", "this help"]].flatMap(([a, b]) => [h("dt", {}, a), h("dd", {}, b)])), h("div", { class: "row", style: "margin-top:16px" }, h("button", { class: "btn", onclick: () => $("about").close() }, "Close"))));
     $("about").showModal();
   }
   const palette = KX.palette(() => [["Run a program…", runner], ...TABS.map(([id, t], i) => ["Show " + t, () => tabs(id), String(i + 1)]), ["Switch light and dark", KX.flip], ["Help", about, "?"], ...(S ? S.answers.slice(0, 8).map((r) => [`Open ${r.title}, ${when(r.when)}`, () => open(r.id)]) : [])]);
