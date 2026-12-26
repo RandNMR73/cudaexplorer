@@ -45,8 +45,17 @@ helps is proven too, and is named beside the answer. More `induction` cycles can
 `order` and `written` find what is wrong, but on a right design they often end at *no failure in N cycles*: a proof needs to know what the memory holds, and the
 stage doesn't guess rules about that.
 
-Put `assume` in front to promise it about the inputs instead: `assume handshake(in_valid, in_ready, in_data)`. Without any rule, the stage lists the ones that fit
-the design's signals.
+Put `assume` in front to promise it about the inputs instead: `assume handshake(in_valid, in_ready, in_data)`. 
+
+### What it suggests
+
+The stage suggests rules that fit the design's signals. It suggests a range only for a counter that the design keeps down itself: one that is only set to numbers and
+stepped, and whose next value depends on a comparison with the limit. A register that is loaded from an input, or from another signal, gets none. Each suggestion is
+first tried for 20 cycles, for at most 8 seconds in all, and one that a run breaks isn't offered. It is listed apart with what breaks it, because it can still be a real
+fault: a counter that is compared with `<= 4` and gets to 5, or a FIFO that takes a word too many.
+
+A suggestion has `guess` before it: `guess range(count, 0, 8)`. When it breaks, that is told as a guess that was wrong, not as an error, and the stage neither passes nor
+fails on it. Leave out `guess`, or press *I meant this*, and it counts like your own. When nothing fits, the stage says so and shows how to write an assert.
 
 ## Two versions of a block
 
@@ -61,7 +70,7 @@ signals that didn't change: the proof uses them. Asserts and assumes inside the 
 "stages": {"prove": {"rules": ["onehot(grant)"], "cycles": 40, "reset_cycles": 2}}
 ```
 
-`cycles` (20), `seconds` for all of it (120), `induction` (8), `reset_cycles` (1), `rules`, `against`, `block`. What is asked for in a run comes before these;
+`cycles` (20), `seconds` for all of it (120), `induction` (8), `reset_cycles` (1), `rules`, `against`, `block`, `reader`. What is asked for in a run comes before these;
 rules are added to them.
 
 ## Which assertions are read
@@ -75,6 +84,19 @@ Yosys by itself reads no property with a clock. This stage rewrites the common o
 These aren't: `##[a:b]`, `[*n]`, `[->n]`, `[=n]`, `s_eventually`, `until`, `throughout`, `within`, `intersect`, `inside`, `$isunknown`, and a property with arguments. Each is
 listed as *Not checked*, with its line and the reason, and the stage then doesn't pass. An assert in a module or an `` `ifdef `` that isn't used is listed as well.
 
+## Designs that Yosys can't read
+
+Yosys's own reader refuses some SystemVerilog, such as `import types::*` in a module's header. Then Verilator reads the design, and Yosys gets what it understood as
+plain Verilog, the same way that Gates goes. The result says so, and keeps that Verilog as `plain.v`. `reader=yosys` or `reader=verilator` chooses one.
+
+Gates' way leaves assertions out, as they make no gates. Here each one goes along with a number, and they are counted at the end, so one that got lost is listed as
+*Not checked* and the stage doesn't pass. Messages point at the lines you wrote. On this way:
+
+- A loop is written out, so an assertion in it is checked once for each turn: `in_step, turn 4 of 4 in u_many`.
+- An assertion inside a function, or in an included file, isn't checked, and is listed. Macros that hold one do work, also when the macro is in an included file.
+- An array is one long signal, `out` and not `out[2]`, in rules and in the values shown.
+- Interfaces, classes, and names that reach into another module can't be used. When the whole design can't be read, the stage looks for a block of it that can, and offers that.
+
 ## What it doesn't show
 
 - Nothing about what no property asks.
@@ -83,7 +105,7 @@ listed as *Not checked*, with its line and the reason, and the stage then doesn'
 - Asynchronous resets act at the clock edge.
 - Not that something happens at last, only that nothing wrong happens.
 - Big multipliers and memories can take more time than there is. Prove the blocks around them, with smaller parameters.
-- It is the design as Yosys reads it, before gates and layout.
+- It is the design as its reader understood it (Yosys, or Verilator where Yosys can't), before gates and layout.
 
 ## How it is checked
 
