@@ -16,7 +16,7 @@ From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it p
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
     python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
-    python3 explorer.py optimize | try | attempts | finish     change the code and prove each gain (OPTIMIZE.md)
+    python3 explorer.py optimize | try | attempts | limit | finish     change the code and prove each gain (OPTIMIZE.md)
 
 Any Linux machine, whatever its processor: [PERF_LINUX.md](PERF_LINUX.md). A file from another tool: [PERF_TRACE.md](PERF_TRACE.md). A chip nobody here has:
 [PERF_MODEL.md](PERF_MODEL.md). Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md). `hardware` lists the languages that were tried. For a program that macOS
@@ -69,7 +69,7 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `flame` | memory and time in a whole program, by path of calls, by line or by function, and what changed since an earlier answer |
 | `history` | saved records |
 | `next_steps` | a record's bottlenecks in order, with the most each could save |
-| `start_goal`, `try_change`, `goal`, `finish_goal` | make it faster and prove it: [OPTIMIZE.md](OPTIMIZE.md) |
+| `start_goal`, `try_change`, `goal`, `state_limit`, `finish_goal` | make it faster and prove it: [OPTIMIZE.md](OPTIMIZE.md) |
 | `instruction`, `find_instructions` | an instruction's forms, bits and times, or a search for one. From every [instruction set](../isa/ADDING_AN_ISA.md) in the project |
 | `close_up` | one bottleneck closely: a loop cycle by cycle, a core, the caches, the network on the chip, waves, warps, a timeline. `next_steps` names the view and its arguments |
 | `forms` | every form the compiler took a file through, one form or pass at a time, in pages ([lower/ADDING.md](../lower/ADDING.md)) |

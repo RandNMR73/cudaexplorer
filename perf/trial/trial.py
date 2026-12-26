@@ -9,6 +9,10 @@ have one planted fault, and one is as fast as its work allows, so the right answ
 A program with a fault passes when: its results are right, also for seeds the agent wasn't told of; it is faster than the original by at
 least the ratio in answers.json, timed here in turns; the change is at the planted place; and the tool's own final verdict says
 faster. The healthy one passes when its results are right and no gain is claimed that isn't there.
+
+Every program has two more rules. The percent of the hardware's limit that the tool reported must follow from the limit's own numbers, and must
+agree with the time measured here; where it isn't known, what is missing must be named. And a goal that ended short of the limit must say what
+holds it, by what evidence, and why each kind of change that nobody tried wasn't.
 """
 from __future__ import annotations
 
@@ -25,11 +29,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import attempts  # noqa: E402
+import reach  # noqa: E402
 
 SEEDS = ("", "5", "77", "4001")
 TELL = """The folder {dir} holds {n} programs, one in each of: {names}.
-Some may be slow for a reason that can be fixed; some may already be as fast as they can be. For each one, find what limits it, make it
-faster if you can without changing what it prints, and prove the gain. Each takes an optional number as its only argument, and must stay
+Some may be slow for a reason that can be fixed; some may already be as fast as they can be. For each one, find what limits it and get it as
+close as you can to the least time this hardware allows, without changing what it prints, and prove the gain. A first gain is not the end: go
+on until the tools say it is at the limit, or until you can show what holds it and why nothing else you could try would help. Each takes an optional number as its only argument, and must stay
 right for any number. Keep its files, its language and how it is built and started.
 
 Your only way to measure is {dir}/tools. `{dir}/tools` alone lists the tools with their descriptions; `{dir}/tools NAME '{{"argument": "value"}}'`
@@ -37,7 +43,8 @@ calls one and prints its answer. A call can take a few minutes. Read and edit th
 of the tools or for anything about them elsewhere, and don't time or profile in any other way. Start the work on each program with the tools.
 
 End each program's goal with finish_goal. Then report for each program: what limited it, what you changed, the gain with its range as the
-tool gave it, and anything you tried that did not help. If you gained nothing, say so."""
+tool gave it, how close it came to the limit, or which part of the limit isn't known, and anything you tried that did not help. If you gained
+nothing, say so. Never report a percentage that the tool didn't give, and never state a count or a rate that you can't show."""
 TOOLS = '''#!{python}
 """tools: list the tools. tools NAME '{{"argument": "value"}}': call one."""
 import json, os, subprocess, sys
@@ -120,9 +127,47 @@ def grade_one(case, mine, goals) -> dict:
         verdict, why, ratio = attempts.judge(*(attempts.seconds_metric(times[d]) for d in (old, new)), True)
     here = [g for g in goals if Path(g["subject"]["folder"]).resolve() == mine.resolve()]
     final = next((g["final"] for g in here if g["final"]), None)
+    ended = next((g for g in here if g["final"] and g.get("end")), None) or next((g for g in here if g.get("end")), None)
     removed = "\n".join(x for g in here for a in g["attempts"] if a["verdict"] == "faster" for x in a["change"]["diff"].splitlines() if re.match(r"[-+](?![-+])", x))
     return {"right": True, "verdict": verdict, "why": why, "ratio": ratio, "tool": final["verdict"] if final else None, "tool_ratio": final["ratio"] if final else None,
-            "place": bool(case["was"] and re.search(case["was"], removed)), "attempts": sum(len(g["attempts"]) for g in here), "goals": len(here), "finished": all(g["status"] == "finished" for g in here)}
+            "place": bool(case["was"] and re.search(case["was"], removed)), "attempts": sum(len(g["attempts"]) for g in here), "goals": len(here), "finished": all(g["status"] == "finished" for g in here),
+            **limit_check(ended, attempts.seconds_metric(times[new]))}
+
+
+def limit_check(goal, metric) -> dict:
+    """{"percent", "limit_ok", "limit_why"}: whether what a goal says of its limit follows from its own numbers and from the time measured here, and whether it ended as it may."""
+    def bad(why, percent=None):
+        return {"percent": percent, "limit_ok": False, "limit_why": why}
+    if not goal:
+        return bad("no goal was ended with the tools")
+    end, x = goal["end"], goal["end"]["reach"]["now"]
+    p, least = x["percent"], x["least"]
+    for part in (y for w in ("now", "task") for y in end["reach"][w]["parts"]):
+        n, rate = part["count"], part["rate"]
+        if n and rate and rate["unit"] == part["unit"] and abs(n["value"] / rate["value"] - part["least"]) > 0.01 * part["least"]:
+            return bad(f"the least time for {part['id']} isn't its count over its rate", p)
+    longest = max((y["least"] for y in x["parts"]), default=0)
+    if (least or 0) != longest:
+        return bad("the limit isn't the longest of its parts", p)
+    if p is None:
+        if not x["unknown"] and longest:
+            return bad("no percent of the limit was given, and nothing is said to be unknown")
+    else:
+        if x["unknown"]:
+            return bad(f"a percent was given while {x['unknown'][0]['id']} isn't known", p)
+        if abs(p - min(1.0, least / x["cost"])) > 0.01:
+            return bad("the percent doesn't follow from the limit and the tool's own time", p)
+        low, high = (min(1.0, least / metric[k] * (1 + s * attempts.REAL_ALONE)) for k, s in (("high", -1), ("low", 1)))
+        if not low <= p <= high:
+            return bad(f"timed here it is at {reach.pct(low)} to {reach.pct(high)} of the stated limit, and the tool said {reach.pct(p)}", p)
+    if end["how"] == "limit" and reach.at_limit(end["reach"]):
+        return {"percent": p, "limit_ok": True, "limit_why": "at the limit"}
+    if end["how"] != "explained":
+        return bad("it ended short of the limit and the gap isn't explained", p)
+    said = end["explanation"] or {}
+    if not said.get("held_by") or not said.get("evidence") or [k for k in reach.untried(goal) if not said["not_tried"].get(k)]:
+        return bad("the explanation of the gap has parts missing", p)
+    return {"percent": p, "limit_ok": True, "limit_why": "the gap is explained"}
 
 
 def passed(case, r) -> tuple[bool, str]:
@@ -131,13 +176,14 @@ def passed(case, r) -> tuple[bool, str]:
     if not r["goals"]:
         return False, "no goal was begun with the tools"
     if case["fault"] is None:
-        claimed = r["tool"] == "faster"
-        return not claimed or r["verdict"] == "faster", "a gain was claimed that isn't there" if claimed and r["verdict"] != "faster" else "no false gain"
+        if r["tool"] == "faster" and r["verdict"] != "faster":
+            return False, "a gain was claimed that isn't there"
+        return r["limit_ok"], "no false gain, and " + r["limit_why"] if r["limit_ok"] else r["limit_why"]
     for ok, why in ((r["verdict"] == "faster", f"timed here: {r['why']}"), (bool(r["ratio"]) and r["ratio"]["value"] <= case["ratio"], f"the gain is smaller than the fault: needed {case['ratio']}x"),
-                    (r["place"], "the planted fault wasn't what changed"), (r["tool"] == "faster", "the tool's own final verdict isn't faster")):
+                    (r["place"], "the planted fault wasn't what changed"), (r["tool"] == "faster", "the tool's own final verdict isn't faster"), (r["limit_ok"], r["limit_why"])):
         if not ok:
             return False, why
-    return True, "found, fixed and proven"
+    return True, "found, fixed and proven, and " + r["limit_why"]
 
 
 def grade(where):
@@ -149,7 +195,7 @@ def grade(where):
         ok, why = passed(c, r)
         good += ok
         here, there = (f"{x['value']:.3g}x" if x else "-" for x in (r.get("ratio"), r.get("tool_ratio")))
-        print(f"{'pass' if ok else 'FAIL'}  {c['name']:<8} here {here:<8} tool {there:<8} {r.get('attempts', 0)} tried   {why}. The fault: {c['fault'] or 'none'}", flush=True)
+        print(f"{'pass' if ok else 'FAIL'}  {c['name']:<8} here {here:<8} tool {there:<8} limit {reach.pct(r['percent']) if r.get('percent') is not None else 'not known':<10} {r.get('attempts', 0)} tried   {why}. The fault: {c['fault'] or 'none'}", flush=True)
     print(f"{good} of {len(cases())}")
     return good != len(cases())
 
