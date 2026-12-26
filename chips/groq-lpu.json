@@ -387,9 +387,9 @@
    "name": "Multiply-adds, int8",
    "value": 409600,
    "unit_of": "per cycle",
-   "kind": "documented",
+   "kind": "modelled",
    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
-   "note": "Hot Chips 2022 slides. All four planes."
+   "note": "Worked out: 409,600 multiply-adders on the chip, by the Hot Chips 2022 slides, each used once a cycle. All four planes."
   },
   {
    "unit": "mxm",
@@ -785,9 +785,9 @@
    "shared_by": {
     "value": 144,
     "unit": "instruction queues",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
-    "note": "Any unit can use it through streams."
+    "note": "Worked out: the paper calls the memory globally shared, and there are 144 queues."
    },
    "size": {
     "value": 230686720,
@@ -839,8 +839,9 @@
    "shared_by": {
     "value": 1,
     "unit": "unit",
-    "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Worked out: all tiles of a slice follow one stream of instructions, by the paper. It doesn't say outright that no queue serves two units."
    },
    "line": {
     "value": 640,
@@ -919,8 +920,9 @@
    "shared_by": {
     "value": 1,
     "unit": "unit",
-    "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Worked out: all tiles of a slice follow one stream of instructions, by the paper. It doesn't say outright that no queue serves two units."
    },
    "rate": {
     "value": 1,
@@ -982,8 +984,9 @@
    "shared_by": {
     "value": 1,
     "unit": "instruction queues",
-    "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Worked out: all tiles of a slice follow one stream of instructions."
    },
    "latency": {
     "value": 20,
@@ -995,8 +998,9 @@
    "rate": {
     "value": 1,
     "unit": "instructions/cycle",
-    "kind": "documented",
-    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf"
+    "kind": "modelled",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "Worked out: each queue starts one instruction a cycle, and it moves up one tile a cycle."
    }
   },
   {
@@ -1034,9 +1038,9 @@
    "shared_by": {
     "value": 144,
     "unit": "instruction queues",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
-    "note": "All units on the chip."
+    "note": "Worked out: any slice can take a value from a stream or put one on it, and there are 144 queues."
    },
    "width": {
     "value": 320,
@@ -1103,22 +1107,23 @@
    "shared_by": {
     "value": 1,
     "unit": "instruction queues",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
-    "note": "Each has its own."
+    "note": "Worked out: slices are independent, by the paper, and Groq's slides of 2020 count 44 queues for the 44 slices of a hemisphere."
    },
    "width": {
     "value": 320,
     "unit": "bytes",
     "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "One slice makes a stream of 320 bytes, by the Hot Chips slides."
    },
    "rate": {
     "value": 2,
     "unit": "accesses/cycle",
     "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
-    "note": "One read and one write."
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "One read and one write, from two banks."
    },
    "latency": {
     "value": null,
@@ -1147,7 +1152,7 @@
     "unit": "",
     "kind": "documented",
     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
-    "note": "In each lane, and as many queues."
+    "note": "In each lane. Groq's slides of 2020 give them as many queues."
    },
    "shared_by": {
     "value": 320,
@@ -1192,15 +1197,16 @@
    "count": {
     "value": 4,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
-    "note": "One for each plane."
+    "note": "One for each plane. Worked out: the paper names a weight buffer and four independent planes, not how many buffers."
    },
    "shared_by": {
     "value": 1,
     "unit": "plane",
-    "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Worked out in the same way as the count."
    },
    "size": {
     "value": null,
@@ -1239,8 +1245,9 @@
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Worked out: the paper calls the four planes independent."
    },
    "width": {
     "value": 320,
@@ -1321,8 +1328,9 @@
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Worked out: each hemisphere has its own."
    },
    "width": {
     "value": 320,
@@ -1333,9 +1341,9 @@
    "rate": {
     "value": 2,
     "unit": "transposes/cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
-    "note": "In each hemisphere, of 16x16."
+    "note": "In each hemisphere, of 16x16. Worked out: two can be issued at once, and a queue starts one instruction a cycle."
    },
    "latency": {
     "value": null,
@@ -1366,8 +1374,9 @@
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Worked out: a link joins one pair of chips, by the paper, and has its own four lanes."
    },
    "width": {
     "value": 4,
@@ -1531,8 +1540,9 @@
    "rate": {
     "value": 409600,
     "unit": "multiply-adds/cycle",
-    "kind": "documented",
-    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf"
+    "kind": "modelled",
+    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
+    "note": "Worked out: 409,600 multiply-adders, by the slides, each used once a cycle."
    },
    "example": "ABC, ACC"
   },
@@ -1569,8 +1579,8 @@
     "value": 16,
     "unit": "vectors/cycle",
     "kind": "documented",
-    "source": "https://hc34.hotchips.org/assets/program/conference/day2/Machine%20Learning/HotChips34%20-%20Groq%20-%20Abts%20-%20final.pdf",
-    "note": "Into one plane."
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Into one plane. The paper: 16 streams fill it, every cycle."
    },
    "example": "LW, IW"
   },
@@ -1605,8 +1615,9 @@
    "rate": {
     "value": 4,
     "unit": "operations/cycle",
-    "kind": "documented",
-    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf"
+    "kind": "modelled",
+    "source": "https://cdn.sanity.io/files/chol0sk5/production/16e7e13197dfe5f52d3b0ed62e29620662c38743.pdf",
+    "note": "Of 16x16. Worked out: the paper says four at once on the chip, and a queue starts one instruction a cycle."
    },
    "example": "Transpose sg16"
   },

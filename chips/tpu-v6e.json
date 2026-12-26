@@ -720,16 +720,16 @@
    "count": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://docs.cloud.google.com/tpu/docs/v6e",
-    "note": "One address space."
+    "note": "Worked out: v6e has one TensorCore, and all of the chip's HBM is given as one size."
    },
    "shared_by": {
     "value": 1,
     "unit": "TensorCores",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://docs.cloud.google.com/tpu/docs/v6e",
-    "note": "And the SparseCores."
+    "note": "Worked out: v6e has only one. The SparseCores use it too."
    },
    "size": {
     "value": 34359738368,
@@ -826,7 +826,8 @@
     "value": 1,
     "unit": "scalar unit",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html"
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX's page says it of TPUs in general."
    },
    "size": {
     "value": 1048576,
@@ -877,15 +878,16 @@
    "count": {
     "value": 2,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://docs.cloud.google.com/tpu/docs/tpu7x",
-    "note": "One in each SparseCore."
+    "note": "One in each SparseCore. Worked out: 2 SparseCores by Google's page, and each has a shared memory by JAX's."
    },
    "shared_by": {
     "value": 16,
     "unit": "tiles",
     "kind": "documented",
-    "source": "https://openxla.org/xla/sparsecore"
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html",
+    "note": "JAX's page: the tiles of a SparseCore share it, and there are 16."
    },
    "size": {
     "value": null,
@@ -911,7 +913,8 @@
     "value": 1,
     "unit": "tile",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html"
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html",
+    "note": "JAX's page says it of SparseCores in general."
    },
    "size": {
     "value": 262144,
@@ -960,16 +963,16 @@
    "count": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "In each TensorCore."
+    "note": "In each TensorCore. Worked out: Google's page gives it one scalar unit, and the scaling book says of v7 that this unit fetches all instructions."
    },
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. Worked out in the same way as the count."
    },
    "rate": {
     "value": null,
@@ -1025,15 +1028,15 @@
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "source": "https://docs.cloud.google.com/tpu/docs/v6e",
     "note": "In each TensorCore."
    },
    "shared_by": {
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "source": "https://docs.cloud.google.com/tpu/docs/v6e",
+    "note": "One TensorCore. Each has its own."
    },
    "latency": {
     "value": null,
@@ -1069,16 +1072,17 @@
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. Worked out: v6e has only one, and the scaling book says of v7 that one scalar core controls the engines."
    },
    "rate": {
     "value": 1,
     "unit": "requests/cycle",
     "kind": "documented",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "From the scaling book, by Google DeepMind authors. One core starts at most one copy a cycle, so many tiny copies are limited by this."
+    "note": "From the scaling book's appendix, which describes v7 unless it says otherwise. One core starts at most one copy a cycle, so many tiny copies are limited by this.",
+    "on": "TPU v7"
    },
    "latency": {
     "value": null,
@@ -1122,21 +1126,21 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
-    "note": "8x128 words of 32 bits."
+    "note": "8x128 words of 32 bits. JAX's page says it of TPUs in general, as of v6."
    },
    "count": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "In each TensorCore."
+    "note": "In each TensorCore. Worked out from v7, where the scaling book describes one set per core."
    },
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. Worked out: v6e has only one."
    }
   },
   {
@@ -1184,9 +1188,9 @@
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. Worked out: v6e has only one."
    },
    "rate": {
     "value": null,
@@ -1225,8 +1229,8 @@
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "source": "https://docs.cloud.google.com/tpu/docs/v6e",
+    "note": "One TensorCore. Each has its own."
    },
    "width": {
     "value": 256,
@@ -1239,7 +1243,7 @@
     "unit": "rows/cycle",
     "kind": "documented",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "From the scaling book, by Google DeepMind authors. bf16. 8 rows every 4 cycles."
+    "note": "From the scaling book, by Google DeepMind authors. bf16. 8 rows every 4 cycles, given for TPUs since v6e."
    },
    "latency": {
     "value": null,
@@ -1263,7 +1267,8 @@
     "value": 32,
     "unit": "bits",
     "kind": "documented",
-    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm"
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "float32. Google's page says it of TPUs in general."
    },
    "latency": {
     "value": null,
@@ -1298,8 +1303,8 @@
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "source": "https://docs.cloud.google.com/tpu/docs/v6e",
+    "note": "One TensorCore. Each has its own."
    },
    "width": {
     "value": 1024,
@@ -1348,8 +1353,8 @@
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "source": "https://docs.cloud.google.com/tpu/docs/v6e",
+    "note": "One TensorCore. Each has its own."
    },
    "latency": {
     "value": null,
@@ -1419,7 +1424,8 @@
     "value": 16,
     "unit": "tiles",
     "kind": "documented",
-    "source": "https://openxla.org/xla/sparsecore"
+    "source": "https://openxla.org/xla/sparsecore",
+    "note": "OpenXLA's table gives Trillium 16."
    },
    "rate": {
     "value": null,
@@ -1444,14 +1450,15 @@
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html",
-    "note": "In each tile."
+    "source": "https://openxla.org/xla/sparsecore",
+    "note": "In each tile. OpenXLA's page says it of SparseCores in general."
    },
    "shared_by": {
     "value": 1,
     "unit": "tile",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html"
+    "source": "https://openxla.org/xla/sparsecore",
+    "note": "OpenXLA's page says it of SparseCores in general."
    },
    "width": {
     "value": 8,
@@ -1768,7 +1775,8 @@
     "unit": "requests/cycle",
     "kind": "documented",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "From the scaling book, by Google DeepMind authors. To start one."
+    "note": "From the scaling book's appendix, which describes v7 unless it says otherwise. To start one.",
+    "on": "TPU v7"
    }
   },
   {

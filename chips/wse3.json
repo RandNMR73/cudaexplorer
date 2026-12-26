@@ -1043,15 +1043,16 @@
    "count": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://sdk.cerebras.ai/computing-with-cerebras",
-    "note": "In each core."
+    "note": "In each core. Worked out: Cerebras' page speaks of one task picker."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
-    "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+    "kind": "modelled",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Worked out: each core picks its own tasks, by Cerebras' page."
    },
    "size": {
     "value": 64,
@@ -1088,15 +1089,16 @@
    "count": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
-    "note": "In each core."
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2605.07954",
+    "note": "In each core. Worked out from the stencil paper: a core has up to 8 microthreads, and one runs at a time."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
     "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+    "source": "https://arxiv.org/pdf/2605.07954",
+    "note": "From the stencil paper: the microthreads belong to a core's engine."
    },
    "size": {
     "value": 8,
@@ -1146,15 +1148,16 @@
    "count": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://sdk.cerebras.ai/computing-with-cerebras",
-    "note": "In each core."
+    "note": "In each core. Worked out: a core has one program counter by Cerebras' page, and one microthread runs at a time by the stencil paper."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
-    "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+    "kind": "modelled",
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "Worked out in the same way as the count."
    },
    "rate": {
     "value": null,
@@ -1181,15 +1184,16 @@
    "count": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
-    "note": "In each core."
+    "kind": "modelled",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "In each core. Worked out: the slide draws one block of registers."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
     "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Drawn inside the core on the slide."
    },
    "size": {
     "value": 16,
@@ -1235,7 +1239,8 @@
     "value": 1,
     "unit": "core",
     "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Drawn inside the core on the slide."
    },
    "size": {
     "value": 48,
@@ -1301,15 +1306,16 @@
    "count": {
     "value": 3,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://sdk.cerebras.ai/csl/language/appendix",
-    "note": "Two for reads, one for writes."
+    "note": "Worked out: two reads and one write in a cycle, by the SDK. It doesn't speak of ports."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
     "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
+    "note": "No other core can reach the memory."
    },
    "width": {
     "value": 8,
@@ -1324,7 +1330,8 @@
       "source": "https://sdk.cerebras.ai/csl/language/appendix",
       "note": "The SDK's page, for WSE-2 and WSE-3 together."
      }
-    ]
+    ],
+    "note": "By the stencil paper. The SDK says 32 bits for each read and write."
    },
    "latency": {
     "value": null,
@@ -1335,9 +1342,9 @@
    "rate": {
     "value": 1,
     "unit": "accesses/cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://sdk.cerebras.ai/csl/language/appendix",
-    "note": "Each."
+    "note": "Each. Worked out in the same way as the count."
    }
   },
   {
@@ -1363,15 +1370,16 @@
    "count": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras",
-    "note": "In each core."
+    "kind": "modelled",
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "In each core. Worked out: the slide draws one vector unit."
    },
    "shared_by": {
     "value": 1,
     "unit": "core",
     "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+    "source": "https://www.hc2024.hotchips.org/assets/program/conference/day2/72_HC2024.Cerebras.Sean.v03.final.pdf",
+    "note": "Drawn inside the core on the slide."
    },
    "width": {
     "value": 8,
@@ -1389,9 +1397,9 @@
    "rate": {
     "value": 1,
     "unit": "vector steps/cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://sdk.cerebras.ai/csl/language/appendix",
-    "note": "At full width when no banks clash."
+    "note": "Worked out: the SDK gives a vector operation's full width as what is done in a cycle, when no banks clash."
    }
   },
   {
@@ -1414,8 +1422,9 @@
    "shared_by": {
     "value": 1,
     "unit": "core",
-    "kind": "documented",
-    "source": "https://sdk.cerebras.ai/computing-with-cerebras"
+    "kind": "modelled",
+    "source": "https://sdk.cerebras.ai/csl/language/dsds",
+    "note": "Worked out: programs of one core name these queues by number. No page says it outright."
    },
    "size": {
     "value": 8,

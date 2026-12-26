@@ -971,7 +971,8 @@
     "value": 1,
     "unit": "scalar unit",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html"
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
+    "note": "JAX's page says it of TPUs in general."
    },
    "size": {
     "value": 1048576,
@@ -1022,15 +1023,16 @@
    "count": {
     "value": 4,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://docs.cloud.google.com/tpu/docs/tpu7x",
-    "note": "One in each SparseCore."
+    "note": "One in each SparseCore. Worked out: 4 SparseCores by Google's page, and each has a shared memory by JAX's."
    },
    "shared_by": {
     "value": 16,
     "unit": "tiles",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html"
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html",
+    "note": "JAX's page: the tiles of a SparseCore share it, and there are 16."
    },
    "size": {
     "value": null,
@@ -1056,7 +1058,8 @@
     "value": 1,
     "unit": "tile",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html"
+    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html",
+    "note": "JAX's page says it of SparseCores in general."
    },
    "size": {
     "value": 524288,
@@ -1107,14 +1110,14 @@
     "unit": "",
     "kind": "documented",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "In each TensorCore."
+    "note": "In each TensorCore. From the scaling book: a single scalar core fetches and hands out all instructions."
    },
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. Worked out: the book's scalar core controls the units of one core."
    },
    "rate": {
     "value": null,
@@ -1173,14 +1176,14 @@
     "unit": "",
     "kind": "documented",
     "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
-    "note": "In each TensorCore."
+    "note": "In each TensorCore. Google's page says it of TPUs in general."
    },
    "shared_by": {
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "One TensorCore. Each has its own. Google's page says it of TPUs in general."
    },
    "latency": {
     "value": null,
@@ -1216,9 +1219,9 @@
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. Worked out: the scaling book has a single scalar core control several engines, and doesn't say that another core can use them."
    },
    "rate": {
     "value": 1,
@@ -1269,8 +1272,8 @@
     "value": 4096,
     "unit": "bytes",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
-    "note": "8x128 words of 32 bits. The IEEE Micro paper says 16x256 for Ironwood.",
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "8x128 words of 32 bits, by the scaling book. The IEEE Micro paper says 16x256 for Ironwood.",
     "others": [
      {
       "value": 16384,
@@ -1286,14 +1289,14 @@
     "unit": "",
     "kind": "documented",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "In each TensorCore."
+    "note": "In each TensorCore. From the scaling book: one set for the vector and matrix units."
    },
    "shared_by": {
     "value": 1,
     "unit": "",
     "kind": "documented",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. From the scaling book, which counts the registers per core."
    }
   },
   {
@@ -1335,23 +1338,23 @@
    "count": {
     "value": 4,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "From the scaling book, by Google DeepMind authors. Three loads and one store, or two and two, in a cycle."
+    "note": "Worked out: the scaling book allows four moves a cycle, three loads and one store or two and two. It doesn't speak of ports."
    },
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. Worked out: the scaling book gives loads and stores beside the registers of one core."
    },
    "rate": {
     "value": 1,
     "unit": "tiles/cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "From the scaling book, by Google DeepMind authors. Each."
+    "note": "Each. Worked out: four moves of a register in a cycle, over four ports."
    },
    "latency": {
     "value": null,
@@ -1384,8 +1387,8 @@
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "One TensorCore. Each has its own. Google's page says it of TPUs in general."
    },
    "width": {
     "value": 256,
@@ -1422,7 +1425,8 @@
     "value": 32,
     "unit": "bits",
     "kind": "documented",
-    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm"
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "float32. Google's page says it of TPUs in general."
    },
    "latency": {
     "value": null,
@@ -1458,15 +1462,15 @@
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "source": "https://docs.cloud.google.com/tpu/docs/system-architecture-tpu-vm",
+    "note": "One TensorCore. Each has its own. Google's page says it of TPUs in general."
    },
    "width": {
     "value": 1024,
     "unit": "32-bit words",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/details.html",
-    "note": "8x128."
+    "source": "https://jax-ml.github.io/scaling-book/tpus/",
+    "note": "8x128, by the scaling book."
    },
    "latency": {
     "value": 2,
@@ -1505,9 +1509,9 @@
    "shared_by": {
     "value": 1,
     "unit": "",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://jax-ml.github.io/scaling-book/tpus/",
-    "note": "One TensorCore."
+    "note": "One TensorCore. Worked out: the scaling book says that one scalar core controls two of them."
    },
    "latency": {
     "value": null,
@@ -1571,13 +1575,14 @@
     "unit": "",
     "kind": "documented",
     "source": "https://openxla.org/xla/sparsecore",
-    "note": "In each SparseCore."
+    "note": "In each SparseCore. OpenXLA's page says it of SparseCores in general; its table ends at v6e."
    },
    "shared_by": {
     "value": 16,
     "unit": "tiles",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html"
+    "source": "https://openxla.org/xla/sparsecore",
+    "note": "One for all tiles, by OpenXLA's page; its table ends at v6e. JAX's page gives v7 16 tiles."
    },
    "rate": {
     "value": null,
@@ -1602,14 +1607,15 @@
     "value": 1,
     "unit": "",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html",
-    "note": "In each tile."
+    "source": "https://openxla.org/xla/sparsecore",
+    "note": "In each tile. OpenXLA's page says it of SparseCores in general."
    },
    "shared_by": {
     "value": 1,
     "unit": "tile",
     "kind": "documented",
-    "source": "https://docs.jax.dev/en/latest/pallas/tpu/sparsecore.html"
+    "source": "https://openxla.org/xla/sparsecore",
+    "note": "OpenXLA's page says it of SparseCores in general."
    },
    "width": {
     "value": 16,
