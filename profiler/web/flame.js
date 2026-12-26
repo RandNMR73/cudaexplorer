@@ -187,11 +187,11 @@ window.KXFlame = (() => {
     }
     /* What the footprint was made of. It adds up, with what isn't explained as a row of its own. */
     function parts() {
-      const p = !D && moment == null && held && held[width];
-      if (!p) return made.replaceChildren(...(held && !D && held.notes.length ? [h("ul", { class: "notes" }, held.notes.map((n) => h("li", {}, n)))] : []));
+      const p = !D && moment == null && held && held[width], told = held && held.notes.length && ["peak", "end", "bytes", "count"].includes(width);     // they are about memory held, not about time or copies
+      if (!p) return made.replaceChildren(...(!D && told ? [h("ul", { class: "notes" }, held.notes.map((n) => h("li", {}, n)))] : []));
       made.replaceChildren(h("details", {}, h("summary", {}, `What the ${amount(p.footprint, "B")} was made of`), h("table", { class: "t" }, h("thead", {}, h("tr", {}, h("th", { class: "l" }, "Part"), h("th", {}, "Memory"), h("th", { class: "l" }, "Kind"))), h("tbody", {}, p.parts.map((x) => h("tr", {}, h("td", { class: "l" }, x.name[0].toUpperCase() + x.name.slice(1)), h("td", {}, (x.bytes < 0 ? "−" : "") + amount(Math.abs(x.bytes), "B")), h("td", { class: "l" }, x.name === "unexplained" ? "–" : kind(x.source)))))),
         h("p", { class: "muted", style: "margin-top:6px" }, "The total is what macOS counts as this program's memory (its footprint)." + (held.kernel_peak ? ` Its own highest count was ${amount(held.kernel_peak, "B")}, this profiler included.` : ""))),
-        ...(held.notes.length ? [h("ul", { class: "notes" }, held.notes.map((n) => h("li", {}, n)))] : []));
+        ...(told ? [h("ul", { class: "notes" }, held.notes.map((n) => h("li", {}, n)))] : []));
     }
 
     /* ---- memory over time */

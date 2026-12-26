@@ -14,7 +14,8 @@ C = (".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".m", ".mm")
 
 
 def amount(n) -> str:
-    return next((f"{n / by:.3g} {unit}" for unit, by in (("GB", 1 << 30), ("MB", 1 << 20)) if n >= by), f"{n / 1024:.3g} KB")
+    v, unit = next(((n / by, unit) for unit, by in (("GB", 1 << 30), ("MB", 1 << 20)) if n >= 0.9995 * by), (n / 1024, "KB"))
+    return f"{v:,.0f} {unit}" if v >= 999.5 else f"{v:.3g} {unit}"
 
 
 def by_line(run, at) -> list[tuple]:

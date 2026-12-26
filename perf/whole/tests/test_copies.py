@@ -58,6 +58,9 @@ class Said(unittest.TestCase):
         p = Some(copies={7: [many(10, 0.3, 10 * MB, 1), many(5, 0.1, 5 * MB, 1), many(2, 0.05, 2 * MB, 2)], 8: [many(1, 0.001, 4096, 3)]})
         self.rows = copies.by_line(Some(all=[p]), lambda p, s: self.lines.get(s))
 
+    def test_an_amount_just_under_a_unit_is_said_in_it(self):
+        self.assertEqual([copies.amount(n) for n in (4096, 1000 * 1024, MB - 1, MB, 3 * MB - 1, 1024 * MB - 1)], ["4 KB", "1,000 KB", "1 MB", "1 MB", "3 MB", "1 GB"])
+
     def test_adding_up(self):
         self.assertEqual([(r[0] and r[0][:2], r[1], r[3]) for r in self.rows], [(("/x/a.py", 4), 15, 15 * MB), (("/x/b.cpp", 9), 2, 2 * MB), (None, 1, 4096)])
         o = copies.overhead(self.rows, advice.row)
