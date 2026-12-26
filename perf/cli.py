@@ -788,7 +788,7 @@ def why(args, bold):
         if args.run is not None or args.what or args.last or args.id or args.set or args.window or args.once or args.stop_after or args.target or args.threads:
             raise Refused(f"--pid looks at a program that runs already, so it goes with --for and --on only: {PROG} why --pid {args.pid} --for 10")
         with quiet():
-            row = choose_for_program(args.on or "cpu")
+            row = choose_for_program(args.on)
             k = explain(row, None, command=[f"process {args.pid}"], attach=(args.pid, args.watch or 5.0))
         show(args, k, bold)
         return 0

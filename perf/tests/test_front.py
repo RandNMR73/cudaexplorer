@@ -447,7 +447,7 @@ class AgentTest(Front):
         c = Client(self)
         self.assertEqual(c.greet()["protocolVersion"], "2025-11-25")
         tools = c.ask("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "flame", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip",
+        self.assertEqual([t["name"] for t in tools], ["hardware", "explain", "read_record", "look", "compare", "flame", "recorded", "record_program", "guard", "find_slower_commit", "history", "next_steps", "start_goal", "try_change", "goal", "finish_goal", "close_up", "forms", "instruction", "find_instructions", "chip", "ask_chip",
                                                    "designs", "run_stage", "stage_job", "stage_result", "compare_runs", "change_design"])
         self.assertEqual(c.ask("ping")["result"], {})
         self.assertEqual(c.tool("hardware")["hardware"][0]["title"], "Toy chip")
@@ -582,7 +582,7 @@ def run(job):
         self.assertEqual(c.ask("no/such")["error"]["code"], -32601)
         self.assertEqual(c.ask("tools/call", name="nope")["error"]["code"], -32602)
         self.assertIn("no argument speed", c.tool("explain", file=str(self.file), speed=1))
-        self.assertIn("either file or command", c.tool("explain"))
+        self.assertIn("one of file, command or pid", c.tool("explain"))
         self.assertIn("one of: summary", c.tool("read_record", id="last", part="x"))
         self.assertIn("absolute path", c.tool("explain", file="none.toy"))
         self.assertIn("It has: sum", c.tool("explain", file=str(self.file), function="nope"))
