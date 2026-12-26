@@ -1,0 +1,3236 @@
+{
+ "id": "rtx4090",
+ "name": "NVIDIA GeForce RTX 4090",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": null,
+ "about": "The largest consumer card of the Ada generation: 128 SMs, 72 MB of L2 and 24 GB of GDDR6X. Its SM is the one of the L4, with six times the power to spend.",
+ "die": "die-ad102",
+ "units": [
+  {
+   "id": "chip",
+   "name": "The card",
+   "parent": null,
+   "count": 1,
+   "about": "One AD102 chip of the Ada Lovelace generation. CUDA calls it sm_89."
+  },
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": "chip",
+   "count": 11,
+   "about": "A cluster of up to 12 SMs."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "chip",
+   "count": 64,
+   "about": "Two SMs. 64 of the full chip's 72 are switched on."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 2,
+   "about": "Runs warps of 32 lanes. It has its own registers and first cache, and shares everything further out."
+  },
+  {
+   "id": "part",
+   "name": "Partition of an SM",
+   "parent": "sm",
+   "count": 4,
+   "about": "Holds a quarter of the SM's warps and registers, and starts at most one instruction a cycle."
+  },
+  {
+   "id": "regs",
+   "name": "Registers",
+   "parent": "part",
+   "count": 1,
+   "about": "64 KB, shared by the warps living in this partition."
+  },
+  {
+   "id": "icache",
+   "name": "Instruction cache, L0",
+   "parent": "part",
+   "count": 1,
+   "about": "Keeps the instructions a partition ran lately."
+  },
+  {
+   "id": "fp32",
+   "name": "32-bit float units",
+   "parent": "part",
+   "count": 32,
+   "about": "16 that only do floats and 16 that do either floats or whole numbers."
+  },
+  {
+   "id": "fp64",
+   "name": "64-bit float units",
+   "parent": "sm",
+   "count": 2,
+   "about": "There so that a program with 64-bit floats runs at all."
+  },
+  {
+   "id": "tensor",
+   "name": "Tensor core",
+   "parent": "part",
+   "count": 1,
+   "about": "Multiplies small matrices of short numbers."
+  },
+  {
+   "id": "sfu",
+   "name": "Special function unit",
+   "parent": "part",
+   "count": 1,
+   "about": "Sine, reciprocal, logarithm and the like."
+  },
+  {
+   "id": "lsu",
+   "name": "Load and store units",
+   "parent": "part",
+   "count": 4,
+   "about": "Send addresses to the SM's first cache."
+  },
+  {
+   "id": "tex",
+   "name": "Texture unit",
+   "parent": "sm",
+   "count": 4,
+   "about": "Reads with filtering."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache and shared memory",
+   "parent": "sm",
+   "count": 1,
+   "about": "128 KB. A launch takes the part it needs as shared memory; the rest caches loads."
+  },
+  {
+   "id": "tlb1",
+   "name": "TLB of the SM",
+   "parent": "sm",
+   "count": 1,
+   "about": "The last 16 pages the SM's warps used."
+  },
+  {
+   "id": "c0",
+   "name": "First constant cache",
+   "parent": "part",
+   "count": 1,
+   "about": "Holds launch arguments and constants that instructions name directly."
+  },
+  {
+   "id": "gcc",
+   "name": "Cache of a GPC for code and constants",
+   "parent": "gpc",
+   "count": 1,
+   "about": "What the caches of its SMs lack is looked for here before L2."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": "chip",
+   "count": 1,
+   "about": "72 MB in one piece of 36 slices. Atomics on global memory are done here."
+  },
+  {
+   "id": "memory",
+   "name": "Device memory",
+   "parent": "chip",
+   "count": 1,
+   "about": "24 GB of GDDR6X."
+  },
+  {
+   "id": "link",
+   "name": "PCIe link",
+   "parent": "chip",
+   "count": 1,
+   "about": "To the computer the card sits in, and to any other GPU: there is no NVLink."
+  },
+  {
+   "id": "copy",
+   "name": "Copy engine",
+   "parent": "chip",
+   "count": null,
+   "about": "Moves memory without using the SMs."
+  },
+  {
+   "id": "nvenc",
+   "name": "Video encoder",
+   "parent": "chip",
+   "count": 2,
+   "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "nvdec",
+   "name": "Video decoder",
+   "parent": "chip",
+   "count": 1,
+   "about": "Not used by CUDA kernels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "chip",
+   "name": "Chip",
+   "value": "AD102",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=7"
+  },
+  {
+   "unit": "chip",
+   "name": "SMs in use",
+   "value": 128,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29",
+   "note": "The full chip has 144."
+  },
+  {
+   "unit": "chip",
+   "name": "Transistors",
+   "value": 76.3,
+   "unit_of": "billion",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=31"
+  },
+  {
+   "unit": "chip",
+   "name": "Die size",
+   "value": 608.5,
+   "unit_of": "mm²",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=31"
+  },
+  {
+   "unit": "chip",
+   "name": "Process",
+   "value": "TSMC 4N, customized for NVIDIA",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=48"
+  },
+  {
+   "unit": "chip",
+   "name": "Highest power",
+   "value": 450,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=14"
+  },
+  {
+   "unit": "chip",
+   "name": "Boost clock",
+   "value": 2520,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+  },
+  {
+   "unit": "chip",
+   "name": "Clock while matrix kernels ran",
+   "value": 2710,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=14",
+   "note": "Luo and others. The card goes past its boost clock, so rates measured on it can beat NVIDIA's peaks."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 32-bit float",
+   "value": 82.6,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29",
+   "note": "16-bit floats outside the tensor cores give the same."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 32-bit whole numbers",
+   "value": 41.3,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+   "note": "Half of the lanes can do them."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP8 in the tensor cores, adds in FP16",
+   "value": 660.6,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+   "note": "1,321.2 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP8 in the tensor cores, adds in FP32",
+   "value": 330.3,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 in the tensor cores, adds in FP16",
+   "value": 330.3,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 or BF16 in the tensor cores, adds in FP32",
+   "value": 165.2,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+   "note": "Half of what the same kernel gets with a 16-bit sum."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, TF32 in the tensor cores",
+   "value": 82.6,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, INT8 in the tensor cores",
+   "value": 660.6,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, INT4 in the tensor cores",
+   "value": 1321.2,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 64-bit float",
+   "value": 1.29,
+   "unit_of": "TFLOP/s",
+   "kind": "modelled",
+   "source": "1/64 of the 32-bit rate"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP4 in the tensor cores",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/blackwell/nvidia-rtx-blackwell-gpu-architecture.pdf#page=47",
+   "note": "The Ada paper lists FP8 as its shortest float; 4-bit floats begin with Blackwell in NVIDIA's own table."
+  },
+  {
+   "unit": "chip",
+   "name": "Latency and bandwidth of the on-chip network",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "None of the papers read times it alone. Finn counted that an SM can hand it two requests of a line each cycle."
+  },
+  {
+   "unit": "sm",
+   "name": "Requests an SM can send to L2",
+   "value": 2,
+   "unit_of": "lines a cycle",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn of Doubleword, from a hardware counter."
+  },
+  {
+   "unit": "gpc",
+   "name": "TPCs in each GPC",
+   "value": null,
+   "unit_of": "TPCs",
+   "kind": "unknown",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29",
+   "note": "The Ada paper gives 64 TPCs in 11 GPCs, which don't divide evenly, and doesn't say which are short."
+  },
+  {
+   "unit": "sm",
+   "name": "Warps that can live at once",
+   "value": 48,
+   "unit_of": "warps",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks that can live at once",
+   "value": 24,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Lanes in a warp",
+   "value": 32,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "32-bit float rate against 64-bit",
+   "value": 64,
+   "unit_of": "times",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "part",
+   "name": "Warps",
+   "value": 12,
+   "unit_of": "warps",
+   "kind": "modelled",
+   "source": "48 warps an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "32-bit registers an SM",
+   "value": 65536,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a thread can use",
+   "value": 255,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Size",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "modelled",
+   "source": "65,536 registers of 4 bytes an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a warp can use with all 48 warps",
+   "value": 40,
+   "unit_of": "registers",
+   "kind": "modelled",
+   "source": "65,536 registers over the warps and 32 lanes, given out in eights"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for an SM",
+   "value": 100,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for a block",
+   "value": 99,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory banks",
+   "value": 32,
+   "unit_of": "banks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. Two lanes that want different words of one bank wait for each other."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 and shared memory together",
+   "value": 128,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constant memory a program can have",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constants an SM can work with at speed",
+   "value": 8,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. The papers that timed the caches found smaller ones; see the memory levels."
+  },
+  {
+   "unit": "part",
+   "name": "Instructions started a cycle",
+   "value": 1,
+   "unit_of": "instructions",
+   "kind": "documented",
+   "source": "sass-isa/timing/law.json, sm_89",
+   "on": "NVIDIA L4, the same Ada SM",
+   "note": "By the authors of CUDA Explorer. Never two."
+  },
+  {
+   "unit": "regs",
+   "name": "Banks",
+   "value": 2,
+   "unit_of": "banks",
+   "kind": "documented",
+   "source": "studio/kernelscope/docs/REGISTER_BANKS.md",
+   "on": "NVIDIA L4, the same Ada SM",
+   "note": "By the authors of CUDA Explorer. Even and odd registers; a third read from one bank costs a cycle. Finn found the same two banks on an RTX 4090."
+  },
+  {
+   "unit": "icache",
+   "name": "Size, about",
+   "value": 32,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "note": "Chips and Cheese, from loops of growing length; said of Ada as a whole. Turing had 16."
+  },
+  {
+   "unit": "gcc",
+   "name": "Size",
+   "value": 128,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "level": "gcc.size",
+   "note": "GemAtlas: 64 sets of 8 ways of 256 bytes, for constants and instructions together."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP16 or BF16 to FP32",
+   "value": 256,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "165.2 T a second over 128 SMs, 2,520 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP16 to FP16, or FP8 to FP32",
+   "value": 512,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "330.3 T a second over 128 SMs, 2,520 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP8 to FP16, or INT8",
+   "value": 1024,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "660.6 T a second over 128 SMs, 2,520 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, INT4",
+   "value": 2048,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "1,321.2 T a second over 128 SMs, 2,520 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, TF32",
+   "value": 128,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "82.6 T a second over 128 SMs, 2,520 MHz and 2 operations"
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, FP16 to FP32, 16x8x16",
+   "value": 178.9,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "note": "Luo and others, at 2,710 MHz. Latency 33.0 cycles."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, FP16 to FP16, 16x8x16",
+   "value": 357.6,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "note": "Luo and others, at 2,710 MHz. Latency 24.6 cycles."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, TF32, 16x8x8",
+   "value": 89.0,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "note": "Luo and others, at 2,710 MHz. Latency 33.4 cycles."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, INT8, 16x8x32",
+   "value": 711.7,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "note": "Luo and others, at 2,710 MHz. Latency 24.5 cycles."
+  },
+  {
+   "unit": "l1",
+   "name": "Slices, sets and ways",
+   "value": "4 slices of 64 sets of 4 ways",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "note": "GemAtlas. A hash of the virtual address picks slice and set, so that strides of a power of two do not collide."
+  },
+  {
+   "unit": "l1",
+   "name": "Usable with no shared memory, about",
+   "value": 121,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "note": "GemAtlas. The L4 of this repository, asked in another way, gave 89."
+  },
+  {
+   "unit": "l1",
+   "name": "Hit",
+   "value": 32,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "note": "GemAtlas."
+  },
+  {
+   "unit": "l1",
+   "name": "Hit",
+   "value": 32.0,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=7",
+   "note": "Luo and others."
+  },
+  {
+   "unit": "l1",
+   "name": "Hit",
+   "value": 15.4,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn: 40 cycles at 2.6 GHz, with working out the address."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory load",
+   "value": 30.1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=7",
+   "note": "Luo and others."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 read bandwidth of an SM, single words",
+   "value": 63.7,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others. Half of what the path carries."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 read bandwidth of an SM, four-word loads",
+   "value": 121.2,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others. An L4 starts one load every 2 cycles, so narrow loads waste the path."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory read bandwidth of an SM, single words",
+   "value": 63.7,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory read bandwidth of an SM, four-word loads",
+   "value": 126.5,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others."
+  },
+  {
+   "unit": "l1",
+   "name": "What a miss asks for",
+   "value": "only the sectors of 32 bytes it needs",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn. One request a line, with a mask of its sectors."
+  },
+  {
+   "unit": "tlb1",
+   "name": "Entries",
+   "value": 16,
+   "unit_of": "pages of 2 MB",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn. More than 32 MB in use by one SM and every new page costs a miss."
+  },
+  {
+   "unit": "tlb1",
+   "name": "Cost of a miss",
+   "value": 4.4,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn: 11 cycles, the same over all of memory. It is cheap next to L2."
+  },
+  {
+   "unit": "l2",
+   "name": "Slices",
+   "value": 36,
+   "unit_of": "slices",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn: 2 MB each, 3 for each memory controller. GemAtlas counts the same 36."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit",
+   "value": 273.0,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=7",
+   "level": "l2.latency",
+   "note": "Luo and others."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit",
+   "value": 127.4,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn: about 330 cycles at 2.6 GHz, with working out the address."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit",
+   "value": 107.3,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth",
+   "value": 1708.0,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others, four-word loads; 1,622.2 with single words."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth, about",
+   "value": 5,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/microbenchmarking-nvidias-rtx-4090",
+   "note": "Chips and Cheese, all SMs."
+  },
+  {
+   "unit": "l2",
+   "name": "All loads to one slice",
+   "value": 36,
+   "unit_of": "times slower",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn, \"up to\". It takes addresses picked for it: the hash spreads ordinary strides."
+  },
+  {
+   "unit": "memory",
+   "name": "Size",
+   "value": 24,
+   "unit_of": "GB",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+  },
+  {
+   "unit": "memory",
+   "name": "Type",
+   "value": "GDDR6X, 21 Gbit/s a pin",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+  },
+  {
+   "unit": "memory",
+   "name": "Bus width",
+   "value": 384,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+  },
+  {
+   "unit": "memory",
+   "name": "Peak bandwidth",
+   "value": 1008,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+   "level": "dram.bandwidth"
+  },
+  {
+   "unit": "memory",
+   "name": "Bandwidth reached",
+   "value": 929.8,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others; 92% of the peak."
+  },
+  {
+   "unit": "memory",
+   "name": "Load",
+   "value": 571,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=7",
+   "level": "dram.latency",
+   "note": "Luo and others."
+  },
+  {
+   "unit": "memory",
+   "name": "Load",
+   "value": 255.4,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn: about 660 cycles at 2.6 GHz."
+  },
+  {
+   "unit": "memory",
+   "name": "Chips, channels and banks",
+   "value": "12 chips of 2 channels of 16 banks, rows of 1 KB",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn."
+  },
+  {
+   "unit": "memory",
+   "name": "One more read in an open row",
+   "value": 3.4,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn, with many reads in flight. When each read opens a new row it costs about 15 times that."
+  },
+  {
+   "unit": "memory",
+   "name": "Wait for a refresh",
+   "value": 210,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+   "note": "Fergus Finn, about, for some 2% of single loads."
+  },
+  {
+   "unit": "link",
+   "name": "Generation",
+   "value": "PCIe 4",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=31"
+  },
+  {
+   "unit": "link",
+   "name": "Copy bandwidth, pinned memory",
+   "value": null,
+   "unit_of": "GB/s",
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "The Ada paper, Chips and Cheese, Finn and Luo and others don't give it. The L4 of this repository, on the same generation of link, copied 12 to 13 GB/s in a virtual machine."
+  },
+  {
+   "unit": "copy",
+   "name": "Count",
+   "value": null,
+   "unit_of": "engines",
+   "kind": "unknown",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html",
+   "note": "NVIDIA lists copy engines only for chips that can be split into instances, and this one isn't in the list."
+  },
+  {
+   "unit": "tex",
+   "name": "Units on the card",
+   "value": 512,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=31"
+  },
+  {
+   "unit": "nvenc",
+   "name": "Count",
+   "value": 2,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=31"
+  },
+  {
+   "unit": "nvdec",
+   "name": "Count",
+   "value": 1,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=31"
+  },
+  {
+   "unit": "sm",
+   "name": "A branch that splits a warp",
+   "value": "each side runs in turn",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide for all its GPUs. The lanes that took the other side wait, so the instructions of both sides add up. A test that depends only on the number of the warp splits none."
+  },
+  {
+   "unit": "lsu",
+   "name": "Pieces of memory a warp's load asks for",
+   "value": "4 of 32 bytes, up to 32",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide, for 4-byte words on every GPU since Pascal. 4 when the words lie side by side from a 32-byte line, 5 when they start off that line, 32 when each lies in a piece of its own."
+  },
+  {
+   "unit": "lsu",
+   "name": "Copy whose addresses start off a 32-byte line",
+   "value": "about 9/10 of the bandwidth",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "on": "Tesla V100",
+   "note": "NVIDIA's guide. 4/5 would follow from the 5 pieces instead of 4, but neighbouring warps find the shared piece in the cache."
+  },
+  {
+   "unit": "lsu",
+   "name": "Every second word of an array",
+   "value": "half of the bandwidth",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "on": "Tesla V100",
+   "note": "NVIDIA's guide. The words between are fetched and not used; a wider step wastes more, until each lane has its own piece."
+  },
+  {
+   "unit": "link",
+   "name": "Many small copies",
+   "value": "slower than one large one",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide. Each copy has a cost of its own, so packing scattered pieces into one buffer first can pay."
+  }
+ ],
+ "memory": [
+  {
+   "id": "regs",
+   "name": "Registers",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 512,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "128 SMs x 4"
+   },
+   "shared_by": {
+    "value": 12,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "48 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "banks": {
+    "value": 2,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "about": "The warps of one partition share it. The compiler decides what is in it, so nothing hits or misses."
+  },
+  {
+   "id": "shared",
+   "name": "Shared memory",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 128,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29",
+    "note": "One in each SM, by page 8"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 100,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 32,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "latency": {
+    "value": 24,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "LDS of 32 bits. 24 on an RTX 4090 too, by Fergus Finn"
+   },
+   "bandwidth": {
+    "value": 126.5,
+    "unit": "bytes a cycle an SM",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "Four-word loads; 63.7 with single words",
+    "by": "Luo and others"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "loads",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "about": "A part of the same 128 KB as L1, set aside at launch."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache",
+   "kind": "cache",
+   "next": "l2",
+   "count": {
+    "value": 128,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29",
+    "note": "One in each SM, by page 8"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 121,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "With no shared memory set aside",
+    "by": "GemAtlas"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "sector": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "Four slices of 64 sets, picked by a hash. Finn, too, found 4 ways and 256 sets. A test that only fills the cache sees none of it, as on the L4 here",
+    "by": "GemAtlas"
+   },
+   "banks": {
+    "value": 4,
+    "unit": "slices",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "write": {
+    "value": "through",
+    "unit": null,
+    "kind": "documented",
+    "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer"
+   },
+   "allocate": {
+    "value": false,
+    "unit": null,
+    "kind": "documented",
+    "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer"
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "Known, but none of the four rules this format has: segmented LRU. A line hit again is protected, so a line used once is dropped first (GemAtlas)"
+   },
+   "latency": {
+    "value": 32,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "bandwidth": {
+    "value": 121.2,
+    "unit": "bytes a cycle an SM",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "Four-word loads; 63.7 with single words",
+    "by": "Luo and others"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "about": "What is left of the SM's 128 KB after shared memory. It is looked up by the program's own address, before the TLB."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "kind": "cache",
+   "next": "dram",
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "shared_by": {
+    "value": 6144,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "128 SMs x 48 warps"
+   },
+   "size": {
+    "value": 72,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=31",
+    "note": "73,728 KB"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "sector": {
+    "value": 32,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "ways": {
+    "value": 16,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "GemAtlas has the same",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "banks": {
+    "value": 36,
+    "unit": "slices",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "2 MB each, with 1,024 sets",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "inclusive": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": 273,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=7",
+    "by": "Luo and others"
+   },
+   "bandwidth": {
+    "value": 1708.0,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "by": "Luo and others"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "about": "One cache for all SMs. A hash of the address spreads the lines over its slices."
+  },
+  {
+   "id": "dram",
+   "name": "Device memory, GDDR6X",
+   "kind": "main",
+   "next": null,
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+   },
+   "shared_by": {
+    "value": 6144,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "128 SMs x 48 warps"
+   },
+   "size": {
+    "value": 24,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+   },
+   "banks": {
+    "value": 384,
+    "unit": "banks",
+    "kind": "modelled",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "12 chips x 2 channels x 16 banks, as Fergus Finn describes them"
+   },
+   "latency": {
+    "value": 571,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=7",
+    "by": "Luo and others"
+   },
+   "bandwidth": {
+    "value": 1008,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30"
+   },
+   "about": "384 bits wide. Reads that stay in an open row are far cheaper than those that open one."
+  },
+  {
+   "id": "tlb1",
+   "name": "TLB of the SM",
+   "kind": "tlb",
+   "next": "tlb2",
+   "count": {
+    "value": 128,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "One an SM",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword",
+    "note": "All warps of an SM: 12 in each of its four partitions"
+   },
+   "size": {
+    "value": 32,
+    "unit": "MB",
+    "kind": "modelled",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "16 entries of 2 MB, as Fergus Finn found. The L4 here gave 32 MB too"
+   },
+   "line": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "ways": {
+    "value": "full",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "for": "l1",
+   "about": "Asked only when L1 misses. It turns a program's addresses into places in memory."
+  },
+  {
+   "id": "tlb2",
+   "name": "Next TLB",
+   "kind": "tlb",
+   "next": null,
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. Finn saw the same cost from every SM."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "Large enough for all of memory: Fergus Finn saw one cost over every page the card can map."
+   },
+   "line": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "4.4 ns at 2.6 GHz",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "about": "What the first one lacks, for 11 cycles more."
+  },
+  {
+   "id": "l0i",
+   "name": "L0 instruction cache",
+   "kind": "cache",
+   "next": "l1i",
+   "holds": "instructions",
+   "count": {
+    "value": 512,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "128 SMs x 4"
+   },
+   "shared_by": {
+    "value": 12,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "48 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "About",
+    "by": "Chips and Cheese"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "about": "Each partition has its own."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache of the SM",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "instructions",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+    "note": "A loop of 96 KB runs at full speed and one of 192 KB doesn't. GemAtlas has a cache of the same size for a whole GPC, and this may be that one",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "about": "Between L0 and the cache of the GPC."
+  },
+  {
+   "id": "c0",
+   "name": "Constant cache, L0",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "constants",
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "GemAtlas supposes one a partition, from its latency of 2 cycles"
+   },
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "Chips and Cheese saw 2 KB as well",
+    "by": "GemAtlas"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "sets": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "GemAtlas gives latencies of constants for an H20 only: 2 cycles as an operand and 15 through ULDC."
+   },
+   "about": "For constants an instruction names itself, launch arguments first of all."
+  },
+  {
+   "id": "c1",
+   "name": "Constant cache, L1",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "constants",
+   "count": {
+    "value": 128,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "One an SM, by GemAtlas; 128 SMs, by NVIDIA"
+   },
+   "shared_by": {
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas"
+   },
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "sets": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "LDC"
+   },
+   "about": "For LDC, a constant whose address is worked out at run time."
+  },
+  {
+   "id": "gcc",
+   "name": "Cache of a GPC",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "count": {
+    "value": 11,
+    "unit": "GPCs",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "One a GPC, by GemAtlas; 11 GPCs, by NVIDIA"
+   },
+   "shared_by": {
+    "value": 11.6,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "128 SMs over 11 GPCs",
+    "note": "A mean"
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "line": {
+    "value": 256,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "ways": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "sets": {
+    "value": 64,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "GemAtlas saw that it is neither LRU nor FIFO nor tree-PLRU and left it open"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "57 on an H20 (GemAtlas); nobody gives it for an RTX 4090. The L4 here took 121 for a chain of loads of constants past 2 KB."
+   },
+   "about": "Holds instructions and constants, so a big kernel can push out its own constants."
+  }
+ ],
+ "cores": [
+  {
+   "id": "sm",
+   "name": "SM",
+   "order": "in",
+   "about": "One of 128. It has four partitions that each pick a warp a cycle, and a memory side that they share."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "code_gpc",
+   "core": "sm",
+   "stage": "front",
+   "name": "Cache of a GPC for code and constants",
+   "kind_of": "table",
+   "about": "Shared by the SMs of a GPC; what it lacks comes from L2.",
+   "next": [
+    "code_l1"
+   ],
+   "shared_by": {
+    "value": 12,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "128 SMs over 11 GPCs, rounded"
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "57 on an H20 (GemAtlas), not timed on an RTX 4090."
+   }
+  },
+  {
+   "id": "code_l1",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache of the SM",
+   "kind_of": "table",
+   "about": "Holds machine code for all four partitions.",
+   "next": [
+    "code_l0"
+   ],
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "gpu/caches.cu, run by `python3 gpu/measure.py run --caches`",
+    "note": "A loop of 96 KB runs at full speed and one of 192 KB doesn't",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "id": "code_l0",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache, L0",
+   "kind_of": "table",
+   "about": "Each partition's own small copy of the code its warps are running.",
+   "next": [
+    "fetch"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "About",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "fetch",
+   "core": "sm",
+   "stage": "front",
+   "name": "Fetch and decode",
+   "kind_of": "width",
+   "about": "Brings the next instructions of a warp in and makes them ready to be picked.",
+   "next": [
+    "buffer"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "No page read says it. Taken as one for each L0 instruction cache"
+   },
+   "per": "subcore",
+   "width": {
+    "value": null,
+    "unit": "instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either. Long straight code runs at one a cycle, so it keeps up with that."
+   }
+  },
+  {
+   "id": "buffer",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction buffer",
+   "kind_of": "queue",
+   "about": "Keeps each warp's next instructions until the scheduler picks the warp.",
+   "next": [
+    "warps"
+   ],
+   "per": "warp",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either. Huerta and others take three for Ampere, and call it an assumption."
+   }
+  },
+  {
+   "id": "warps",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp slots",
+   "kind_of": "queue",
+   "about": "Every warp that has started and not finished has a place here with its own next instruction.",
+   "next": [
+    "control"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword",
+    "note": "Four partitions, 12 warps in each"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 12,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "48 warps an SM, Table 33, over 4 partitions"
+   },
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "retired"
+   ]
+  },
+  {
+   "id": "control",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Waits the compiler wrote",
+   "kind_of": "rule",
+   "about": "Each instruction carries its own scheduling: a stall count, a yield bit, which barriers it sets or waits for, and which operands to keep.",
+   "next": [
+    "barriers",
+    "pick"
+   ],
+   "cases": [
+    {
+     "text": "Stall count of 1 to 15",
+     "says": "kept",
+     "kind": "documented",
+     "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+     "note": "4 bits. The warp's next instruction may go that many cycles later"
+    },
+    {
+     "text": "Stall count of 0",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "33 to 34 cycles on Blackwell; nobody timed it on Ada"
+    },
+    {
+     "text": "Count of 1 with the yield",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_89",
+     "note": "The warp may go again after 2 cycles, not 1. Another warp can use the cycle between. The authors of CUDA Explorer, on an L4"
+    },
+    {
+     "text": "Count of 1 without the yield",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_89",
+     "note": "The warp may go again in the next cycle. The authors of CUDA Explorer, on an L4"
+    }
+   ]
+  },
+  {
+   "id": "barriers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Barriers of a warp",
+   "kind_of": "table",
+   "about": "Six flags for results that take an unknown time; an instruction can wait until any of them clear.",
+   "next": [
+    "pick"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 6,
+    "unit": "barriers",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+    "note": "Three bits name one, and 7 means none",
+    "by": "the authors of CUDA Explorer"
+   }
+  },
+  {
+   "id": "pick",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp scheduler",
+   "kind_of": "width",
+   "about": "Picks one ready warp each cycle and sends one instruction of it, for all its lanes.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "dual",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Two instructions together, and who goes first",
+   "kind_of": "rule",
+   "about": "Whether one scheduler ever sends two in a cycle, and which ready warp it takes.",
+   "cases": [
+    {
+     "text": "Any two instructions of a warp",
+     "says": "kept",
+     "kind": "documented",
+     "source": "sass-isa/timing/law.json, sm_89",
+     "note": "Never together: no dual issue. The authors of CUDA Explorer, on an L4"
+    },
+    {
+     "text": "One instruction in each of the four partitions",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+     "note": "Each partition has a scheduler of its own"
+    },
+    {
+     "text": "Order in which ready warps are picked",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Not published for Ada. On an Ampere RTX A6000 Huerta and others saw it stay with one warp while it can go, then take the youngest"
+    }
+   ]
+  },
+  {
+   "id": "registers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Registers",
+   "kind_of": "table",
+   "about": "The values of every warp that is alive; how many one warp takes decides how many fit.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 512,
+    "unit": "registers of a whole warp",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "65,536 registers an SM, Table 34, over 4 partitions and 32 lanes"
+   }
+  },
+  {
+   "id": "uregs",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Uniform registers",
+   "kind_of": "table",
+   "about": "One value for the whole warp instead of one a lane: addresses, loop counts, descriptors.",
+   "next": [
+    "uniform"
+   ],
+   "per": "warp",
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either. Hopper has 63 and Blackwell 80."
+   }
+  },
+  {
+   "id": "banks",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Register banks",
+   "kind_of": "width",
+   "about": "Even registers are in one bank and odd ones in the other; three sources from one bank take a cycle longer.",
+   "next": [
+    "reuse"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "banks in a partition",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "Even and odd registers",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "reads of a bank a cycle",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword",
+    "others": [
+     {
+      "value": 1,
+      "unit": "reads of a bank a cycle",
+      "kind": "documented",
+      "source": "studio/kernelscope/docs/REGISTER_BANKS.md",
+      "by": "the authors of CUDA Explorer",
+      "on": "NVIDIA L4, the same Ada SM"
+     }
+    ]
+   }
+  },
+  {
+   "id": "reuse",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Reuse cache",
+   "kind_of": "table",
+   "about": "Keeps an operand that was just read, so the next instruction of the same warp needs no bank for it.",
+   "next": [
+    "fma_heavy",
+    "fma_lite",
+    "alu",
+    "xu",
+    "fp64",
+    "adu",
+    "uniform",
+    "cbu",
+    "memq",
+    "tensor"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": 6,
+    "unit": "operands",
+    "kind": "modelled",
+    "source": "studio/kernelscope/docs/REGISTER_BANKS.md",
+    "note": "Three operand places times two banks, one each. Worked out on a B300; all 8 value checks on an L4 agreed"
+   }
+  },
+  {
+   "id": "constants",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Constants inside instructions",
+   "kind_of": "table",
+   "about": "Lets an instruction use a launch argument or a constant as an operand without a load.",
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "2 on an H20 (GemAtlas), not given for an RTX 4090."
+   }
+  },
+  {
+   "id": "collect",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Operand collector",
+   "kind_of": "queue",
+   "about": "Would gather an instruction's operands before its unit starts.",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "Finn describes one for this card and gives no size. Huerta and others found none on Ampere, so the two disagree."
+   }
+  },
+  {
+   "id": "memq",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Queue to the shared units",
+   "kind_of": "queue",
+   "about": "Memory and other slow instructions wait here, so that the scheduler can go on.",
+   "next": [
+    "lsu",
+    "tex"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either. Huerta and others found four places on Ampere."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fma_heavy",
+   "name": "Float and integer multiply cores",
+   "about": "Multiply-add in float or whole numbers; the only half that multiplies whole numbers.",
+   "takes": [
+    "fp",
+    "mul",
+    "wide",
+    "half"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. IMAD. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "To an instruction of its own side; 5 to the other side"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fma_lite",
+   "name": "Float-only cores",
+   "about": "Multiply-add in float only. With the other half, a partition starts one float instruction a cycle.",
+   "takes": [
+    "fp",
+    "half"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "16 of these cores in a partition, so a warp of 32 lanes takes 2 cycles"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "To an instruction of its own side; 5 to the other side"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "alu",
+   "name": "Integer and logic unit",
+   "about": "Adds, shifts, logic, compares, moves, minimum and maximum.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "move",
+    "bits"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "One a partition. NVIDIA gives 16 lanes a partition that do 32-bit whole numbers or floats, and doesn't describe a unit for adds and logic"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. IADD3. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "To its own side; 5 to a multiply-add; 13 before a predicate can guard an instruction"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "xu",
+   "name": "Special function unit",
+   "about": "Reciprocals, square roots, sines, logarithms, bit counts and most conversions.",
+   "takes": [
+    "math",
+    "convert"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "8 cycles for one instruction of a warp. MUFU. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either. 18 on Blackwell."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fp64",
+   "name": "64-bit float unit",
+   "about": "64-bit float arithmetic, 1/64 of the 32-bit rate.",
+   "takes": [
+    "double"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "1/64 of the 32-bit rate, documented",
+    "note": "128 lanes over 64 leaves 2 for the SM"
+   },
+   "rate": {
+    "value": 0.0625,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "16 cycles for one instruction of a warp. DFMA; DADD and DMUL 19. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 54,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "The table calls it inferred"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "lsu",
+   "name": "Load and store units",
+   "about": "Loads, stores and atomics on device, shared and local memory.",
+   "takes": [
+    "load",
+    "load64",
+    "load128",
+    "store",
+    "shared",
+    "shared64",
+    "atomic"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in a partition",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "The timing table gives the rate for a whole SM"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "So a warp of single words moves 64 bytes a cycle, which is what Luo and others measured on an RTX 4090"
+   },
+   "latency": {
+    "value": 32,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "A 32-bit load that L1 answers; 24 from shared memory"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "adu",
+   "name": "Constant and address unit",
+   "about": "Loads of constants with an address worked out at run time, and barriers of a block.",
+   "takes": [
+    "const",
+    "sync"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "The timing table gives the rate for a whole SM"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "LDC and S2UR"
+   },
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "LDC"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "uniform",
+   "name": "Uniform unit",
+   "about": "Work that is the same for all lanes of a warp, done once.",
+   "takes": [
+    "uniform"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "cbu",
+   "name": "Branch unit",
+   "about": "Branches, calls, and splitting and joining lanes.",
+   "takes": [
+    "branch"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either. 10 cycles for a taken branch on Blackwell."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tensor",
+   "name": "Tensor core",
+   "about": "Small matrix multiplies.",
+   "takes": [
+    "matrix",
+    "matrix16",
+    "matrixtf",
+    "matrix8",
+    "matrixf8"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.03125,
+    "unit": "warp instructions a cycle",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+    "note": "FP16 with adds in FP32: 165.2 TFLOP/s is 64 multiply-adds a partition a cycle, 2,048 in an instruction"
+   },
+   "latency": {
+    "value": 33.0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "FP16 with adds in FP32, 16x8x16; 24.6 with adds in FP16",
+    "by": "Luo and others"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tex",
+   "name": "Texture units",
+   "about": "Reads with filtering from textures and surfaces.",
+   "takes": [
+    "texture"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=8"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "id": "finish",
+   "core": "sm",
+   "stage": "end",
+   "name": "Result written",
+   "kind_of": "rule",
+   "about": "The result goes to its bank. A barrier clears when it is there; for the rest the compiler's count has already allowed for it.",
+   "next": [
+    "leave"
+   ],
+   "cases": [
+    {
+     "text": "Results that share a cycle for one bank",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Nobody separated writes from reads on this chip. On an RTX A6000 (Ampere) a load that finishes together with an instruction of fixed latency waits a cycle (Huerta and others)"
+    }
+   ]
+  },
+  {
+   "id": "leave",
+   "core": "sm",
+   "stage": "end",
+   "name": "Warp finished, block replaced",
+   "kind_of": "rule",
+   "about": "A new block needs places, registers and shared memory for all its warps at once.",
+   "cases": [
+    {
+     "text": "Room for a new block",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+     "note": "24 blocks and 48 warps an SM at most, and registers and shared memory for the whole block"
+    },
+    {
+     "text": "Cycles between a block's end and the next one's start",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Not published, and not timed here"
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "sm",
+   "name": "Add",
+   "example": "IADD3 R0, R1, R2, RZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "shift",
+   "core": "sm",
+   "name": "Shift",
+   "example": "SHF.L.U32 R0, R1, 0x2, RZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "bits",
+   "core": "sm",
+   "name": "Logic",
+   "example": "LOP3.LUT R0, R1, R2, RZ, 0x3c, !PT",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "flags",
+   "core": "sm",
+   "name": "Compare",
+   "example": "ISETP.GE.AND P0, PT, R0, R1, PT",
+   "latency": {
+    "value": 13,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "Before an instruction the result guards; 4 where it is read as a value"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "move",
+   "core": "sm",
+   "name": "Move",
+   "example": "MOV R0, R1",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "mul",
+   "core": "sm",
+   "name": "Multiply, whole numbers",
+   "example": "IMAD R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "To an instruction of its own side; 5 to an integer add. A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "wide",
+   "core": "sm",
+   "name": "Multiply to 64 bits",
+   "example": "IMAD.WIDE R0, R2, R3, R4",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "rate": {
+    "value": 1.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 4 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "fp",
+   "core": "sm",
+   "name": "Multiply-add, 32-bit float",
+   "example": "FFMA R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "5 to an integer instruction. Chips and Cheese found 4 on an RTX 4090"
+   },
+   "rate": {
+    "value": 4.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every cycle; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "half",
+   "core": "sm",
+   "name": "Two 16-bit float multiply-adds a lane",
+   "example": "HFMA2 R0, R1, R2, R3",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions make this. It fills both halves, so FP16 gives no more than FP32 done twice. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "math",
+   "core": "sm",
+   "name": "Reciprocal, root, sine",
+   "example": "MUFU.RCP R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 8 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "convert",
+   "core": "sm",
+   "name": "Conversion",
+   "example": "F2I.TRUNC R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "on": "NVIDIA L4, the same Ada SM",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 8 cycles; four partitions make this. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "double",
+   "core": "sm",
+   "name": "Multiply-add, 64-bit float",
+   "example": "DFMA R0, R2, R4, R6",
+   "latency": {
+    "value": 54,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "The table calls it inferred"
+   },
+   "rate": {
+    "value": 0.0625,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "measured/data/isa/sm_89/throughput.json",
+    "note": "16 cycles in one partition of an L4, and the unit is taken to be shared by all four"
+   }
+  },
+  {
+   "id": "load",
+   "core": "sm",
+   "name": "Load, L1 answers",
+   "example": "LDG.E R0, [R2.64]",
+   "latency": {
+    "value": 32,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "load64",
+   "core": "sm",
+   "name": "Load of 64 bits, L1 answers",
+   "example": "LDG.E.64 R0, [R2.64]",
+   "latency": {
+    "value": 36,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "load128",
+   "core": "sm",
+   "name": "Load of 128 bits, L1 answers",
+   "example": "LDG.E.128 R0, [R4.64]",
+   "latency": {
+    "value": 44,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "121.2 bytes a cycle of four-word loads (Luo and others) is one of 512 bytes about every 4 cycles"
+   }
+  },
+  {
+   "id": "store",
+   "core": "sm",
+   "name": "Store",
+   "example": "STG.E [R2.64], R0",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "id": "shared",
+   "core": "sm",
+   "name": "Load from shared memory",
+   "example": "LDS R0, [R1]",
+   "latency": {
+    "value": 24,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "23 with the address inside the instruction",
+    "by": "Fergus Finn of Doubleword"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "shared64",
+   "core": "sm",
+   "name": "Load of 64 bits from shared memory",
+   "example": "LDS.64 R0, [R1]",
+   "latency": {
+    "value": 28,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "atomic",
+   "core": "sm",
+   "name": "Atomic on global memory",
+   "example": "ATOMG.ADD R0, [R2], R1",
+   "latency": {
+    "value": 306,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "The table calls it inferred; that card has a smaller chip"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "id": "const",
+   "core": "sm",
+   "name": "Constant, indexed",
+   "example": "LDC R0, c[0x3][R1]",
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "documented",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "sync",
+   "core": "sm",
+   "name": "Barrier of a block",
+   "example": "BAR.SYNC.DEFER_BLOCKING 0x0",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "id": "branch",
+   "core": "sm",
+   "name": "Branch",
+   "example": "BRA 0x100",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "id": "uniform",
+   "core": "sm",
+   "name": "Uniform add",
+   "example": "UIADD3 UR4, UR5, 0x1, URZ",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   }
+  },
+  {
+   "id": "matrix",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, adds in FP32",
+   "example": "HMMA.16816.F32 R0, R4, R8, R0",
+   "latency": {
+    "value": 33.0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA, until its result is read",
+    "by": "Luo and others"
+   },
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+    "note": "165.2 T a second is 256 multiply-adds an SM a cycle, and an instruction does 2,048"
+   }
+  },
+  {
+   "id": "matrix16",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, adds in FP16",
+   "example": "HMMA.16816.F16",
+   "latency": {
+    "value": 24.6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA, until its result is read",
+    "by": "Luo and others"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+    "note": "330.3 T a second is 512 multiply-adds an SM a cycle, and an instruction does 2,048"
+   }
+  },
+  {
+   "id": "matrixtf",
+   "core": "sm",
+   "name": "Matrix 16x8x8, TF32",
+   "example": "HMMA.1688.TF32",
+   "latency": {
+    "value": 33.4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA, until its result is read",
+    "by": "Luo and others"
+   },
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+    "note": "82.6 T a second is 128 multiply-adds an SM a cycle, and an instruction does 1,024"
+   }
+  },
+  {
+   "id": "matrix8",
+   "core": "sm",
+   "name": "Matrix 16x8x32, INT8",
+   "example": "IMMA.16832.S8.S8",
+   "latency": {
+    "value": 24.5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA, until its result is read",
+    "by": "Luo and others"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+    "note": "660.6 T a second is 1,024 multiply-adds an SM a cycle, and an instruction does 4,096"
+   }
+  },
+  {
+   "id": "matrixf8",
+   "core": "sm",
+   "name": "Matrix 16x8x32, FP8, adds in FP32",
+   "example": "QMMA.16832.F32",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "Luo and others tried FP16, TF32 and INT8 on this card, not FP8."
+   },
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=30",
+    "note": "330.3 T a second is 512 multiply-adds an SM a cycle, and an instruction does 4,096"
+   }
+  },
+  {
+   "id": "texture",
+   "core": "sm",
+   "name": "Texture read",
+   "example": "TEX",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The Ada paper, NVIDIA's programming guide, Chips and Cheese, GemAtlas, Luo and others and Fergus Finn don't give it. The L4's timing table in this repository doesn't either."
+   },
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=8",
+    "note": "4 texture units an SM, one lane each a cycle"
+   }
+  }
+ ]
+}

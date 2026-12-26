@@ -397,20 +397,21 @@
   {
    "unit": "icache",
    "name": "Size",
-   "value": null,
+   "value": 32,
    "unit_of": "KB",
-   "kind": "unknown",
-   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
-   "note": "The paper names the cache without its size."
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "note": "Chips and Cheese, about, from loops of growing length.",
+   "on": "an Ada Lovelace GPU they do not name, the same SM"
   },
   {
    "unit": "sfu",
    "name": "Lanes a cycle",
-   "value": null,
+   "value": 4,
    "unit_of": "lanes",
-   "kind": "unknown",
-   "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
-   "note": "The paper gives one unit a partition without its rate."
+   "kind": "modelled",
+   "source": "measured/data/isa/sm_89/throughput.json",
+   "note": "A warp of 32 lanes takes the unit 8 cycles."
   },
   {
    "unit": "l1",
@@ -981,6 +982,53 @@
     4.967
    ],
    "note": "The middle of 9 runs. 256 MB. It also depends on the computer the card sits in."
+  },
+  {
+   "unit": "sm",
+   "name": "A branch that splits a warp",
+   "value": "each side runs in turn",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide for all its GPUs. The lanes that took the other side wait, so the instructions of both sides add up. A test that depends only on the number of the warp splits none."
+  },
+  {
+   "unit": "lsu",
+   "name": "Pieces of memory a warp's load asks for",
+   "value": "4 of 32 bytes, up to 32",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide, for 4-byte words on every GPU since Pascal. 4 when the words lie side by side from a 32-byte line, 5 when they start off that line, 32 when each lies in a piece of its own."
+  },
+  {
+   "unit": "lsu",
+   "name": "Copy whose addresses start off a 32-byte line",
+   "value": "about 9/10 of the bandwidth",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "on": "Tesla V100",
+   "note": "NVIDIA's guide. 4/5 would follow from the 5 pieces instead of 4, but neighbouring warps find the shared piece in the cache."
+  },
+  {
+   "unit": "lsu",
+   "name": "Every second word of an array",
+   "value": "half of the bandwidth",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "on": "Tesla V100",
+   "note": "NVIDIA's guide. The words between are fetched and not used; a wider step wastes more, until each lane has its own piece."
+  },
+  {
+   "unit": "link",
+   "name": "Many small copies",
+   "value": "slower than one large one",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide. Each copy has a cost of its own, so packing scattered pieces into one buffer first can pay."
   }
  ],
  "curves": [
@@ -3767,14 +3815,16 @@
    "count": {
     "value": 232,
     "unit": "partitions",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "One a partition: 58 SMs of four partitions"
    },
    "shared_by": {
     "value": 12,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 48 warps an SM, over four partitions"
    },
    "size": {
     "value": 64,
@@ -3783,10 +3833,14 @@
     "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
    },
    "banks": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "Not published, and not measured here"
+    "value": 2,
+    "unit": "banks",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA L4",
+    "note": "A value of the timing table, which gives no spread and no day"
    },
    "about": "The warps of one partition share it. The compiler decides what is in it, so nothing hits or misses."
   },
@@ -3884,7 +3938,8 @@
     "kind": "measured",
     "source": "gpu/caches.cu, 2026-12-23",
     "when": "2026-12-23",
-    "on": "NVIDIA L4"
+    "on": "NVIDIA L4",
+    "note": "A ring of neighbouring lines shows no sets. GemAtlas and Fergus Finn picked their addresses and found 4 slices of 64 sets of 4 ways on an RTX 4090, chosen by a hash."
    },
    "sets": {
     "value": 1,
@@ -3895,10 +3950,12 @@
     "on": "NVIDIA L4"
    },
    "banks": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "Not published, and not measured here"
+    "value": 4,
+    "unit": "slices",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
    },
    "write": {
     "value": "through",
@@ -3926,7 +3983,8 @@
     "value": null,
     "unit": null,
     "kind": "unknown",
-    "source": "A ring of 768 lines in room for 712 misses about a third of its loads, and one of 1,024 about four fifths. Dropping the line unused longest would miss all of them, and dropping one at random about 14% and 55%. So it is neither."
+    "source": "A ring of 768 lines in room for 712 misses about a third of its loads, and one of 1,024 about four fifths. Dropping the line unused longest would miss all of them, and dropping one at random about 14% and 55%. So it is neither.",
+    "note": "GemAtlas calls it a segmented LRU on an RTX 4090: a line hit again is protected, so a line used once is dropped first. The model has no rule like that."
    },
    "latency": {
     "value": 43.05,
@@ -3944,7 +4002,7 @@
     "when": "2026-12-23",
     "on": "NVIDIA L4"
    },
-   "about": "The part of the SM's 128 KB that one launch can use as a cache: 89 KB without shared memory, 57 KB when a little is set aside, and 21 KB when most is. Where a line goes doesn't depend on its address, so no two arrays can get in each other's way here."
+   "about": "The part of the SM's 128 KB that one launch can use as a cache: 89 KB without shared memory, 57 KB when a little is set aside, and 21 KB when most is. Neighbouring lines spread evenly, so ordinary arrays don't get in each other's way here; addresses picked for it could."
   },
   {
    "id": "l2",
@@ -3960,8 +4018,9 @@
    "shared_by": {
     "value": 2784,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39",
+    "note": "58 SMs of 48 warps"
    },
    "size": {
     "value": 48,
@@ -3989,7 +4048,8 @@
     "value": null,
     "unit": null,
     "kind": "unknown",
-    "source": "Places 4,096 bytes apart start to miss at three quarters of its size, so it has sets, but the address is mixed before it picks one, and that hides their number."
+    "source": "Places 4,096 bytes apart start to miss at three quarters of its size, so it has sets, but the address is mixed before it picks one, and that hides their number.",
+    "note": "16 on an RTX 4090 (GemAtlas), which is a bigger chip."
    },
    "sets": {
     "value": null,
@@ -4021,7 +4081,8 @@
     "value": null,
     "unit": null,
     "kind": "unknown",
-    "source": "Not measured."
+    "source": "Not measured.",
+    "note": "LRU on an RTX 4090 (GemAtlas), which is a bigger chip."
    },
    "latency": {
     "value": 271.6,
@@ -4055,8 +4116,9 @@
    "shared_by": {
     "value": 2784,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39",
+    "note": "58 SMs of 48 warps"
    },
    "size": {
     "value": 24,
@@ -4088,16 +4150,20 @@
    "kind": "tlb",
    "next": "tlb2",
    "count": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "Which SMs share one isn't known: only one lane was used."
+    "value": 58,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "One an SM, as Fergus Finn found on an RTX 4090; 58 SMs, by NVIDIA"
    },
    "shared_by": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "As above."
+    "value": 48,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "All warps of an SM",
+    "by": "Fergus Finn of Doubleword",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
    },
    "for": "l1",
    "size": {
@@ -4115,10 +4181,13 @@
     "source": "The page the driver gives large arrays. Not measured"
    },
    "ways": {
-    "value": null,
+    "value": "full",
     "unit": null,
-    "kind": "unknown",
-    "source": "Not published, and not measured here"
+    "kind": "documented",
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "note": "16 entries, the longest unused goes first",
+    "by": "Fergus Finn of Doubleword",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
    },
    "about": "Covers 32 MB of addresses. Up to there a load that hits L2 costs the same however far its addresses are apart. A smaller one before it, whose misses cost nothing more, wouldn't show."
   },
@@ -4137,7 +4206,8 @@
     "value": null,
     "unit": null,
     "kind": "unknown",
-    "source": "As above."
+    "source": "As above.",
+    "note": "Fergus Finn saw the same cost from every SM of an RTX 4090."
    },
    "size": {
     "value": null,
@@ -4170,20 +4240,25 @@
    "count": {
     "value": 232,
     "unit": "partitions",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "One a partition: 58 SMs of four partitions"
    },
    "shared_by": {
     "value": 12,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 48 warps an SM, over four partitions"
    },
    "size": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "The paper names it without a size, and one warp of 4-cycle instructions never waited for it."
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "About",
+    "by": "Chips and Cheese",
+    "on": "an Ada Lovelace GPU they do not name, the same SM"
    },
    "line": {
     "value": null,
@@ -4240,10 +4315,11 @@
    "next": "c1",
    "holds": "constants",
    "count": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "Not measured with more than one partition."
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "GemAtlas supposes one a partition, from its latency of 2 cycles on an RTX 4090"
    },
    "shared_by": {
     "value": null,
@@ -4260,10 +4336,12 @@
     "on": "NVIDIA L4"
    },
    "line": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "Loads were 64 bytes apart. Closer ones weren't tried."
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "by": "GemAtlas",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
    },
    "latency": {
     "value": 34.04,
@@ -4273,7 +4351,31 @@
     "when": "2026-12-23",
     "on": "NVIDIA L4"
    },
-   "about": "Holds __constant__ data and a launch's arguments. 3 KB no longer fit."
+   "about": "Holds __constant__ data and a launch's arguments. 3 KB no longer fit.",
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
+   },
+   "sets": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
+   }
   },
   {
    "id": "c1",
@@ -4297,13 +4399,17 @@
     "value": null,
     "unit": null,
     "kind": "unknown",
-    "source": "At least the 64 KB a program can have."
+    "source": "At least the 64 KB a program can have.",
+    "note": "On an RTX 4090 GemAtlas found a second cache of 2 KB in the SM, and behind it 128 KB for a whole GPC that holds code and constants. What answers here past 2 KB is most likely the latter."
    },
    "line": {
-    "value": null,
-    "unit": null,
-    "kind": "unknown",
-    "source": "Not published, and not measured here"
+    "value": 256,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "Of the cache of a GPC",
+    "by": "GemAtlas",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
    },
    "latency": {
     "value": 121,
@@ -4374,11 +4480,13 @@
    },
    "per": "subcore",
    "size": {
-    "value": null,
+    "value": 32,
     "unit": "KB",
-    "kind": "unknown",
-    "source": "Looked for in NVIDIA's documents and in this repository",
-    "note": "NVIDIA draws it and gives no size"
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/?p=36790",
+    "note": "About",
+    "by": "Chips and Cheese",
+    "on": "an Ada Lovelace GPU they do not name, the same SM"
    }
   },
   {
@@ -4394,8 +4502,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "No page read says it. Taken as one for each L0 instruction cache"
    },
    "per": "subcore",
    "width": {
@@ -4422,7 +4531,7 @@
     "unit": "instructions",
     "kind": "unknown",
     "source": "Looked for in NVIDIA's documents and in this repository",
-    "note": "Not published, and not measured here"
+    "note": "Not published, and not measured here. Huerta and others take three for an RTX A6000 (Ampere), and call it an assumption"
    }
   },
   {
@@ -4439,7 +4548,10 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM",
+    "note": "Four partitions, 12 warps in each"
    },
    "per": "subcore",
    "size": {
@@ -4546,20 +4658,12 @@
    "width": {
     "value": 1,
     "unit": "instructions a cycle",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
-    "others": [
-     {
-      "value": 1,
-      "unit": "instructions a cycle",
-      "kind": "measured",
-      "source": "sass-isa/timing/law.json, sm_89",
-      "by": "the authors of CUDA Explorer",
-      "when": "before 2026-12-23",
-      "on": "NVIDIA L4",
-      "note": "A value of the timing table, which gives no spread and no day"
-     }
-    ]
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA L4",
+    "note": "A value of the timing table, which gives no spread and no day"
    }
   },
   {
@@ -4690,7 +4794,7 @@
     "unit": "instructions",
     "kind": "unknown",
     "source": "Looked for in NVIDIA's documents and in this repository",
-    "note": "Not published. On a B300 the timing fits reading one cycle ahead and no longer queue"
+    "note": "Not published. On a B300 the timing fits reading one cycle ahead and no longer queue. Huerta and others found none on an RTX A6000 (Ampere): a conflict holds the instruction up as it is issued"
    }
   },
   {
@@ -4710,7 +4814,7 @@
     "unit": "instructions",
     "kind": "unknown",
     "source": "Looked for in NVIDIA's documents and in this repository",
-    "note": "Not published. This repository's model file uses 8 and calls it a guess"
+    "note": "Not published. This repository's model file uses 8 and calls it a guess. Huerta and others found four places on an RTX A6000 (Ampere)"
    }
   },
   {
@@ -4806,8 +4910,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "One a partition. NVIDIA gives 16 lanes a partition that do 32-bit whole numbers or floats, and doesn't describe a unit for adds and logic"
    },
    "per": "subcore",
    "takes": [
@@ -5095,11 +5200,11 @@
     "matrix"
    ],
    "rate": {
-    "value": null,
+    "value": 0.0625,
     "unit": "warp instructions a cycle",
-    "kind": "unknown",
-    "source": "Looked for in NVIDIA's documents and in this repository",
-    "note": "Not measured on this card"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40",
+    "note": "121 TFLOP/s of FP16 is 512 multiply-adds an SM a cycle at 2,040 MHz, the clock behind the 32-bit peak, and an instruction does 2,048. That is with sums in FP16; NVIDIA gives half for sums in FP32 on an RTX 4090"
    },
    "latency": {
     "value": 19,
@@ -5124,11 +5229,12 @@
     "finish"
    ],
    "count": {
-    "value": null,
+    "value": 4,
     "unit": "in an SM",
-    "kind": "unknown",
-    "source": "Looked for in NVIDIA's documents and in this repository",
-    "note": "The L4's count isn't in the documents read here"
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=8",
+    "note": "For AD102 and the other chips of the generation; the L4's table doesn't list them",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
    },
    "takes": [
     "texture"
@@ -5200,7 +5306,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5226,7 +5332,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5252,7 +5358,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5304,7 +5410,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5330,7 +5436,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to an integer add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5546,7 +5652,14 @@
    "id": "matrix",
    "core": "sm",
    "name": "Matrix multiply",
-   "example": "HMMA.16816.F32"
+   "example": "HMMA.16816.F32",
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=40",
+    "note": "121 TFLOP/s of FP16 is 512 multiply-adds an SM a cycle at 2,040 MHz, the clock behind the 32-bit peak, and an instruction does 2,048. That is with sums in FP16. This form sums in FP32, for which NVIDIA gives half on an RTX 4090, so it is half here too"
+   }
   },
   {
    "id": "texture",
