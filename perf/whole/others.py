@@ -12,11 +12,13 @@ OURS = str(Path(__file__).resolve().parent / "watch.cjs")
 
 
 def drift() -> float:
-    """Node counts the time the Mac slept since it started and our library doesn't: the difference, in seconds."""
+    """Node counts the time the Mac slept since it started and our library doesn't: the difference, in seconds.
+    The two clocks can't be read at once, and on a busy Mac milliseconds can pass in between. So one is read on both sides of the other, and the closest pair of many counts."""
     c = ctypes.CDLL(None)
-    for f in (c.mach_absolute_time, c.mach_continuous_time):
-        f.restype = ctypes.c_uint64
-    return (c.mach_continuous_time() - c.mach_absolute_time()) * 125 / 3 * 1e-9
+    awake, all_ = c.mach_absolute_time, c.mach_continuous_time
+    awake.restype = all_.restype = ctypes.c_uint64
+    apart = min(((b - a, x - (a + b) / 2) for a, x, b in ((awake(), all_(), awake()) for _ in range(50))))[1]
+    return apart * 125 / 3 * 1e-9
 
 
 def place(p, native, *lines) -> int:
