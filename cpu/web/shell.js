@@ -232,7 +232,9 @@ window.KX = (() => {
   }
   const kind = (k) => h("span", { class: "kind " + k }, { measured: "Measured", sampled: "Sampled", documented: "Documented", translated: "Translated by Rosetta 2", modelled: "Modelled", simulated: "Simulated", recorded: "Recorded" }[k]);
   /* The chip a number is about when it isn't the one called `name`, else "". Short: up to the first comma. chips/book.py has the same rule. */
-  const elsewhere = (f, name, short) => (!f || !f.on || f.on.toLowerCase().includes(name.toLowerCase()) ? "" : short ? f.on.split(",")[0] : f.on);
+  // "Apple M4 Pro" isn't the Apple M4; "Apple M4, on battery" and "Apple M4 in this Mac" are
+  const isChip = (on, name) => { const at = on.toLowerCase().indexOf(name.toLowerCase()); return at >= 0 && !/\w$/.test(on.slice(0, at)) && /^($|\s*[,(;]|\s+[a-z])/.test(on.slice(at + name.length)); };
+  const elsewhere = (f, name, short) => (!f || !f.on || isChip(f.on, name) ? "" : short ? f.on.split(",")[0] : f.on);
   const num = (x, d = 2) => (x == null || !isFinite(x) ? "–" : x >= 1000 ? Math.round(x).toLocaleString("en-US") : x >= 100 ? x.toFixed(Math.min(d, 1)) : x.toFixed(d));
   const size = (b) => (b >= 1048576 ? +(b / 1048576).toFixed(1) + " MB" : b >= 1024 ? +(b / 1024).toFixed(1) + " KB" : b + " B");
   /* A command to copy. */

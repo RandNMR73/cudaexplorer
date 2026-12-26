@@ -109,7 +109,7 @@ def size(n):
 
 
 def one_of(unit):
-    return unit.replace(" ", "").isalpha() and unit.endswith("s") and not unit.endswith("ss")
+    return unit not in ("ns", "us", "ms", "ps") and unit.replace(" ", "").isalpha() and unit.endswith("s") and not unit.endswith("ss")
 
 
 def amount(f):

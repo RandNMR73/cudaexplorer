@@ -11,7 +11,7 @@
 
   const size = (n) => { for (const [k, u] of [[2 ** 30, "GB"], [2 ** 20, "MB"], [2 ** 10, "KB"]]) if (n >= k && (n * 4) % k === 0) return `${n / k} ${u}`; return `${n.toLocaleString("en")} bytes`; };
   const num = (x) => (typeof x !== "number" ? String(x) : Number.isInteger(x) ? x.toLocaleString("en") : Math.abs(x) >= 1000 ? Math.round(x).toLocaleString("en") : String(+x.toPrecision(4)));
-  const amount = (f) => (f.value == null ? "Not known" : typeof f.value === "number" && f.unit_of === "bytes" && Number.isInteger(f.value) ? size(f.value) : num(f.value) + (f.unit_of && typeof f.value === "number" ? " " + (f.value === 1 && /^[a-z ]*[^s]s$/i.test(f.unit_of) ? f.unit_of.slice(0, -1) : f.unit_of) : ""));
+  const amount = (f) => (f.value == null ? "Not known" : typeof f.value === "number" && f.unit_of === "bytes" && Number.isInteger(f.value) ? size(f.value) : num(f.value) + (f.unit_of && typeof f.value === "number" ? " " + (f.value === 1 && !/^[numpµ]?s$/.test(f.unit_of) && /^[a-z ]*[^s]s$/i.test(f.unit_of) ? f.unit_of.slice(0, -1) : f.unit_of) : ""));
 
   function where() { return { ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))), id: decodeURIComponent(location.pathname.slice(ROOT.length)) }; }
   function to(change, replace) {

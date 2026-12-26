@@ -75,9 +75,12 @@ def settled(f, levels):
 
 
 def elsewhere(f, name, short=False):
-    """The chip a number is about when it isn't the one called `name`, else "". Short: up to the first comma. KX.elsewhere in cpu/web/shell.js is the same rule."""
+    """The chip a number is about when it isn't the one called `name`, else "". Short: up to the first comma. "Apple M4 Pro" and "Apple M4 80GB" aren't the Apple M4;
+    "Apple M4, on battery" and "Apple M4 in this Mac" are. KX.elsewhere in cpu/web/shell.js is the same rule."""
     on = f.get("on") or ""
-    return "" if name.lower() in on.lower() else on.partition(",")[0] if short else on
+    at = on.lower().find(name.lower())
+    same = at >= 0 and not re.search(r"\w$", on[:at]) and re.match(r"$|\s*[,(;]|\s+[a-z]", on[at + len(name):])
+    return "" if same else on.partition(",")[0] if short else on
 
 
 def told(name, v):
