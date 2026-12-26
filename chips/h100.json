@@ -1478,7 +1478,8 @@
     "value": 132,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18",
+    "note": "One in each SM, by the drawing on page 21"
    },
    "shared_by": {
     "value": 64,
@@ -1534,7 +1535,8 @@
     "value": 132,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18"
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=18",
+    "note": "One in each SM, by the drawing on page 21"
    },
    "shared_by": {
     "value": 64,
@@ -1938,10 +1940,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2611.13860#page=8",
-    "note": "One a partition, the authors suppose, from its latency of 2 cycles",
-    "by": "GemAtlas"
+    "note": "GemAtlas supposes one a partition, from its latency of 2 cycles"
    },
    "size": {
     "value": 2,
@@ -1998,9 +1999,9 @@
    "count": {
     "value": 132,
     "unit": "SMs",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2611.13860#page=8",
-    "by": "GemAtlas"
+    "note": "One an SM, by GemAtlas; 132 SMs, by NVIDIA"
    },
    "shared_by": {
     "value": 64,
@@ -2064,9 +2065,9 @@
    "count": {
     "value": 8,
     "unit": "GPCs",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2611.13860#page=8",
-    "by": "GemAtlas"
+    "note": "One a GPC, by GemAtlas; 8 GPCs, by NVIDIA"
    },
    "shared_by": {
     "value": 16.5,
@@ -2202,9 +2203,8 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
-    "note": "Partitions of 32 float units in an SM of 128",
-    "by": "Chips and Cheese"
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=21",
+    "note": "As NVIDIA draws the SM"
    },
    "per": "subcore",
    "size": {
@@ -2228,10 +2228,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
-    "note": "Partitions of 32 float units in an SM of 128",
-    "by": "Chips and Cheese"
+    "kind": "modelled",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=21",
+    "note": "No page read says it. Taken as one for each L0 instruction cache"
    },
    "per": "subcore",
    "width": {
@@ -2274,10 +2273,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
-    "note": "Partitions of 32 float units in an SM of 128",
-    "by": "Chips and Cheese"
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 64 warps an SM; taken as 16 in each of its four partitions"
    },
    "per": "subcore",
    "size": {
@@ -2371,9 +2369,8 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
-    "note": "Partitions of 32 float units in an SM of 128",
-    "by": "Chips and Cheese"
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=21",
+    "note": "As NVIDIA draws the SM"
    },
    "per": "subcore",
    "width": {
@@ -2439,9 +2436,8 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
-    "note": "Partitions of 32 float units in an SM of 128",
-    "by": "Chips and Cheese"
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=21",
+    "note": "As NVIDIA draws the SM"
    },
    "per": "subcore",
    "size": {
@@ -2830,8 +2826,9 @@
     "value": 4,
     "unit": "partitions",
     "kind": "documented",
-    "source": "https://arxiv.org/pdf/2611.23022#page=7",
-    "by": "Han and Talbot"
+    "source": "https://arxiv.org/pdf/2611.23022#page=2",
+    "by": "Han and Talbot",
+    "note": "The shared part, which holds the banks; addresses are worked out in a part of each partition"
    },
    "rate": {
     "value": 0.5,
@@ -3012,10 +3009,9 @@
    "shared_by": {
     "value": 4,
     "unit": "partitions",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2501.12084#page=25",
-    "by": "Luo and others",
-    "on": "H800 PCIe, the same GH100 chip"
+    "note": "Luo and others infer that the unit belongs to the SM, from throughput by number of blocks on an H800. The four partitions are NVIDIA's"
    },
    "rate": {
     "value": 2,
@@ -3155,7 +3151,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA H100",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3181,7 +3177,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA H100",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3207,7 +3203,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA H100",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3256,7 +3252,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA H100",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3282,7 +3278,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA H100",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to an integer add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,

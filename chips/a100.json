@@ -1103,7 +1103,8 @@
     "value": 108,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "One in each SM, by the drawing on page 22"
    },
    "shared_by": {
     "value": 64,
@@ -1157,7 +1158,8 @@
     "value": 108,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "One in each SM, by the drawing on page 22"
    },
    "shared_by": {
     "value": 64,
@@ -1345,7 +1347,8 @@
     "value": 1,
     "unit": null,
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35"
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "NVIDIA gives one memory of 40 GB"
    },
    "shared_by": {
     "value": 6912,
@@ -1546,11 +1549,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2611.13860#page=8",
-    "note": "One a partition, the authors suppose",
-    "by": "GemAtlas",
-    "on": "NVIDIA A800, the same GA100 chip"
+    "note": "GemAtlas supposes one a partition, from its latency of 2 cycles on an A800, the same GA100 chip"
    },
    "size": {
     "value": 2,
@@ -1678,9 +1679,9 @@
    "count": {
     "value": 7,
     "unit": "GPCs",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=19",
-    "note": "One a GPC"
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "One a GPC, by GemAtlas; 7 GPCs, by NVIDIA"
    },
    "shared_by": {
     "value": 15.4,
@@ -1817,7 +1818,8 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20"
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "As NVIDIA draws the SM"
    },
    "per": "subcore",
    "size": {
@@ -1841,18 +1843,17 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "No page read says it. Taken as one for each L0 instruction cache"
    },
    "per": "subcore",
    "width": {
     "value": 1,
     "unit": "instructions a cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2503.20481#page=6",
-    "note": "The authors assume it",
-    "by": "Huerta and others",
-    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+    "note": "Huerta and others assume it for an RTX A6000, Ampere too with another SM"
    }
   },
   {
@@ -1889,8 +1890,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20"
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 64 warps an SM; taken as 16 in each of its four partitions"
    },
    "per": "subcore",
    "size": {
@@ -1977,7 +1979,8 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20"
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "As NVIDIA draws the SM"
    },
    "per": "subcore",
    "width": {
@@ -2033,7 +2036,8 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20"
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "As NVIDIA draws the SM"
    },
    "per": "subcore",
    "size": {
@@ -2821,10 +2825,9 @@
    "rate": {
     "value": 1,
     "unit": "warp instructions a cycle, the whole SM",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
-    "note": "Every 4 cycles in each partition",
-    "by": "Chips and Cheese"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "NVIDIA gives 32 64-bit lanes an SM, one warp. Chips and Cheese: a warp every 4 cycles in each partition"
    }
   },
   {

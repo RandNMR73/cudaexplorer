@@ -1012,7 +1012,8 @@
     "value": 128,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29",
+    "note": "One in each SM, by page 8"
    },
    "shared_by": {
     "value": 48,
@@ -1067,7 +1068,8 @@
     "value": 128,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29"
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29",
+    "note": "One in each SM, by page 8"
    },
    "shared_by": {
     "value": 48,
@@ -1320,7 +1322,9 @@
     "value": 48,
     "unit": "warps",
     "kind": "documented",
-    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword",
+    "note": "All warps of an SM: 12 in each of its four partitions"
    },
    "size": {
     "value": 32,
@@ -1485,10 +1489,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2611.13860#page=8",
-    "note": "One a partition, the authors suppose",
-    "by": "GemAtlas"
+    "note": "GemAtlas supposes one a partition, from its latency of 2 cycles"
    },
    "size": {
     "value": 2,
@@ -1544,10 +1547,9 @@
    "count": {
     "value": 128,
     "unit": "SMs",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2611.13860#page=8",
-    "note": "One an SM",
-    "by": "GemAtlas"
+    "note": "One an SM, by GemAtlas; 128 SMs, by NVIDIA"
    },
    "shared_by": {
     "value": 48,
@@ -1610,9 +1612,9 @@
    "count": {
     "value": 11,
     "unit": "GPCs",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=29",
-    "note": "One a GPC"
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "One a GPC, by GemAtlas; 11 GPCs, by NVIDIA"
    },
    "shared_by": {
     "value": 11.6,
@@ -1772,8 +1774,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "No page read says it. Taken as one for each L0 instruction cache"
    },
    "per": "subcore",
    "width": {
@@ -1817,7 +1820,9 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword",
+    "note": "Four partitions, 12 warps in each"
    },
    "per": "subcore",
    "size": {
@@ -1918,7 +1923,10 @@
     "value": 1,
     "unit": "instructions a cycle",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "on": "NVIDIA L4, the same Ada SM",
+    "note": "A value of the timing table, which gives no spread and no day"
    }
   },
   {
@@ -2218,8 +2226,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "One a partition. NVIDIA gives 16 lanes a partition that do 32-bit whole numbers or floats, and doesn't describe a unit for adds and logic"
    },
    "per": "subcore",
    "rate": {
@@ -2590,7 +2599,7 @@
     "source": "sass-isa/timing/law.json, sm_89",
     "by": "the authors of CUDA Explorer",
     "on": "NVIDIA L4, the same Ada SM",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -2614,7 +2623,7 @@
     "source": "sass-isa/timing/law.json, sm_89",
     "by": "the authors of CUDA Explorer",
     "on": "NVIDIA L4, the same Ada SM",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -2638,7 +2647,7 @@
     "source": "sass-isa/timing/law.json, sm_89",
     "by": "the authors of CUDA Explorer",
     "on": "NVIDIA L4, the same Ada SM",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -2686,7 +2695,7 @@
     "source": "sass-isa/timing/law.json, sm_89",
     "by": "the authors of CUDA Explorer",
     "on": "NVIDIA L4, the same Ada SM",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -2710,7 +2719,7 @@
     "source": "sass-isa/timing/law.json, sm_89",
     "by": "the authors of CUDA Explorer",
     "on": "NVIDIA L4, the same Ada SM",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to an integer add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,

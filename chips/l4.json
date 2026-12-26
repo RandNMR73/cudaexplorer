@@ -3815,14 +3815,16 @@
    "count": {
     "value": 232,
     "unit": "partitions",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "One a partition: 58 SMs of four partitions"
    },
    "shared_by": {
     "value": 12,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 48 warps an SM, over four partitions"
    },
    "size": {
     "value": 64,
@@ -4016,8 +4018,9 @@
    "shared_by": {
     "value": 2784,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39",
+    "note": "58 SMs of 48 warps"
    },
    "size": {
     "value": 48,
@@ -4113,8 +4116,9 @@
    "shared_by": {
     "value": 2784,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=39",
+    "note": "58 SMs of 48 warps"
    },
    "size": {
     "value": 24,
@@ -4148,10 +4152,9 @@
    "count": {
     "value": 58,
     "unit": "SMs",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
-    "note": "One an SM, as Fergus Finn found on an RTX 4090",
-    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
+    "note": "One an SM, as Fergus Finn found on an RTX 4090; 58 SMs, by NVIDIA"
    },
    "shared_by": {
     "value": 48,
@@ -4237,14 +4240,16 @@
    "count": {
     "value": 232,
     "unit": "partitions",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "One a partition: 58 SMs of four partitions"
    },
    "shared_by": {
     "value": 12,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 48 warps an SM, over four partitions"
    },
    "size": {
     "value": 32,
@@ -4312,11 +4317,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://arxiv.org/pdf/2611.13860#page=8",
-    "note": "One a partition, the authors suppose",
-    "by": "GemAtlas",
-    "on": "NVIDIA GeForce RTX 4090, the same Ada SM"
+    "note": "GemAtlas supposes one a partition, from its latency of 2 cycles on an RTX 4090"
    },
    "shared_by": {
     "value": null,
@@ -4499,8 +4502,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "No page read says it. Taken as one for each L0 instruction cache"
    },
    "per": "subcore",
    "width": {
@@ -4544,7 +4548,10 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "source": "https://blog.doubleword.ai/what-happens-when-a-gpu-reads-memory",
+    "by": "Fergus Finn of Doubleword",
+    "on": "NVIDIA GeForce RTX 4090, the same Ada SM",
+    "note": "Four partitions, 12 warps in each"
    },
    "per": "subcore",
    "size": {
@@ -4651,20 +4658,12 @@
    "width": {
     "value": 1,
     "unit": "instructions a cycle",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
-    "others": [
-     {
-      "value": 1,
-      "unit": "instructions a cycle",
-      "kind": "measured",
-      "source": "sass-isa/timing/law.json, sm_89",
-      "by": "the authors of CUDA Explorer",
-      "when": "before 2026-12-23",
-      "on": "NVIDIA L4",
-      "note": "A value of the timing table, which gives no spread and no day"
-     }
-    ]
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_89",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA L4",
+    "note": "A value of the timing table, which gives no spread and no day"
    }
   },
   {
@@ -4911,8 +4910,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10"
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/Solutions/geforce/ada/nvidia-ada-gpu-architecture.pdf#page=10",
+    "note": "One a partition. NVIDIA gives 16 lanes a partition that do 32-bit whole numbers or floats, and doesn't describe a unit for adds and logic"
    },
    "per": "subcore",
    "takes": [
@@ -5306,7 +5306,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5332,7 +5332,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5358,7 +5358,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5410,7 +5410,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -5436,7 +5436,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA L4",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to an integer add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,

@@ -1429,13 +1429,15 @@
     "value": 148,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "note": "One in each SM"
    },
    "shared_by": {
     "value": 64,
     "unit": "warps",
-    "kind": "documented",
-    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 64 warps an SM. Chips and Cheese: a warp reaches 32 of the 128 rows, by its number"
    },
    "size": {
     "value": 256,
@@ -1478,7 +1480,8 @@
     "value": 148,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "note": "One in each SM"
    },
    "shared_by": {
     "value": 64,
@@ -1536,7 +1539,8 @@
     "value": 148,
     "unit": "SMs",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "note": "One in each SM"
    },
    "shared_by": {
     "value": 64,
@@ -1999,9 +2003,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
-    "by": "Chips and Cheese"
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "One in each of the four scheduler partitions, as NVIDIA draws the SM of Hopper"
    },
    "per": "subcore",
    "size": {
@@ -2025,9 +2029,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
-    "by": "Chips and Cheese"
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "No page read says it. Taken as one for each L0 instruction cache"
    },
    "per": "subcore",
    "width": {
@@ -2070,9 +2074,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
-    "by": "Chips and Cheese"
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 64 warps an SM; taken as 16 in each of its four partitions"
    },
    "per": "subcore",
    "size": {
@@ -2166,8 +2170,9 @@
     "value": 4,
     "unit": "in an SM",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
-    "by": "Chips and Cheese"
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "note": "The guide counts four scheduler partitions in an SM"
    },
    "per": "subcore",
    "width": {
@@ -2225,9 +2230,9 @@
    "count": {
     "value": 4,
     "unit": "in an SM",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
-    "by": "Chips and Cheese"
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "One in each of the four scheduler partitions, as NVIDIA draws the SM of Hopper"
    },
    "per": "subcore",
    "size": {
@@ -2817,9 +2822,9 @@
    "shared_by": {
     "value": 4,
     "unit": "partitions",
-    "kind": "documented",
-    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
-    "by": "Chips and Cheese"
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "The guide's cost is for the SM's tensor work as a whole, and one instruction works for a whole block. No page read says how the four partitions share it"
    },
    "rate": {
     "value": 0.015625,
@@ -2958,7 +2963,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA B200",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -2984,7 +2989,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA B200",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3010,7 +3015,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA B200",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3062,7 +3067,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA B200",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to a multiply-add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3088,7 +3093,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA B200",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to an integer add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3166,7 +3171,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA B200",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to an integer add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
@@ -3192,7 +3197,7 @@
     "by": "the authors of CUDA Explorer",
     "when": "before 2026-12-23",
     "on": "NVIDIA B200",
-    "note": "A value of the timing table, which gives no spread and no day"
+    "note": "To an instruction of its own side; 5 to an integer add. A value of the timing table, which gives no spread and no day"
    },
    "rate": {
     "value": 2.0,
