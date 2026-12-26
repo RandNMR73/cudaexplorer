@@ -15,6 +15,7 @@ core/measure.py::save  # the explorers import nothing of the studio's, rsi_core 
 core/rsi_core/toolkit.py::oracle_bin  # a directory swap: renames a temp dir of symlinks to the nvdisasm oracle into place, and writes no file
 cpu/server.py::write_state  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 forensics/forensic_time.py::build  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own
+job/job_part.py::write  # it also runs where the recording is, and the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 launch/launch_api.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 layout/layout_api.py::keep  # the explorers import nothing of the studio's, rsi_core included, so that they run on their own
 layout/layout_run.py::tools  # a compiler's finished output moved into place; the explorers import nothing of the studio's, rsi_core included, so that they run on their own

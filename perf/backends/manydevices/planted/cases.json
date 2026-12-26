@@ -1,0 +1,10 @@
+[
+  {"file": "slow.job", "cause": "imbalance", "fixed": "slow_fixed.job", "held_out": false},
+  {"file": "work.job", "cause": "imbalance", "fixed": "work_fixed.job", "held_out": false},
+  {"file": "uneven.job", "cause": "imbalance", "fixed": "uneven_fixed.job", "held_out": false},
+  {"file": "link.job", "cause": "transfer", "fixed": "link_fixed.job", "held_out": false},
+  {"file": "many.job", "cause": "imbalance", "fixed": "many_fixed.job", "held_out": false},
+  {"file": "batches.job", "cause": "waiting", "fixed": "batches_fixed.job", "held_out": true},
+  {"file": "moving.job", "cause": "transfer", "fixed": "moving_fixed.job", "held_out": true},
+  {"file": "machine.job", "cause": "imbalance", "fixed": "machine_fixed.job", "held_out": true}
+]

@@ -29,7 +29,7 @@ to try. It is JSON:
 | `timeline` | optional `{aligned, complete}` for `spans`: whether times in two units can be compared, and whether every unit of the run is there. The timeline page needs both to say what the run waited for. `path: true` says that `spans` are the critical path itself: one after another, whichever unit they are on, from the start of the run to its end. A span there may have `by`, the unit that ended the wait and handed over to this one, and `with`, the other side of the wait, as in `operations`; `null` is not known |
 | `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below. A stage may have a `detail`, a few words such as how often it ran, the spread and the shapes of its inputs |
 | `lines` | list of `{file, line, share, causes, source}`, the costliest first. Optional `function`: the name of the function the line is in, so that a whole program's hot line can be looked into on its own |
-| `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null` |
+| `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null`. With `chain: true` it was worked out along the longest chain through parallel units, and can be more than the cause's share, which is of all units' time |
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
 | `energy` | optional: joules, watts and where they went. See "Energy and power" |
 | `device_time` | optional list of `{name, share, cause, source}`: what an accelerator did at every moment of the run, averaged over them when there are several. The shares add up to 1, `cause` is `null` where nothing says why |
@@ -127,6 +127,8 @@ A unit may have `states`, `{running, ready, blocked, source}`, three shares of i
 A cause may have `parts`, a list of `{name, share, source, file, line}`: what it is made of, the largest first, each a share of the whole run.
 Two names mean the same everywhere: `this profiler` is the profiler's own time, and `ready, but no core was free` is time in which others had the cores. `next` takes
 both out of what a fix can save. A metric whose name ends in `while watched` has the profiler's time in it.
+
+`rest` is an optional sentence that says what the `unexplained` time is known to be, when only its reason is missing (`computing on the devices`). `next` then puts it last instead of first.
 
 ## Parts of a job
 
