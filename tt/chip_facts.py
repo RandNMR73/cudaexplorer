@@ -16,6 +16,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tt"))
 
 REPORT = "https://github.com/tenstorrent/tt-perf-report/tree/0f3b70b"
+METAL = "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/"
+NOC_TIMES = METAL + "tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml"
+DRAM_REPORT = METAL + "tech_reports/Saturating_DRAM_bandwidth/Saturating_DRAM_bandwidth.md"
+LINK_REPORT = METAL + "tech_reports/CCLs/CCL_bandwidth.md"
+HOST_REPORT = METAL + "tech_reports/PCIe_bandwidth/PCIe_bandwidth.md"
+COUNTERS = METAL + "tt_metal/tt-llk/docs/performance_counters/hardware_reference.md"
 WH, BH = "wormhole", "blackhole"
 NAMES = {WH: "Wormhole", BH: "Blackhole"}
 T, C = "TensixTile/", "TensixTile/TensixCoprocessor/"
@@ -150,18 +156,38 @@ ONLY = {
 # Not from a page: worked out, from another repository, or not known. unit, name, value, unit of the value, kind, source, note
 OTHER = {
     WH: [
-        ("dram", "Which tiles are best placed for each channel", None, None, "unknown", "WormholeB0/DRAMTile/README.md", "The page's fast results use tiles chosen with care, but it doesn't list them."),
-        ("vector", "Time of a whole function such as exp or sqrt", None, "cycles", "unknown", C + "VectorUnit.md", "The documents give single instructions. A whole function has to be measured on a card."),
+        ("dram", "Which tiles are best placed for each channel", "the one beside it", None, "documented", DRAM_REPORT, "One reader for each channel, in the row of its DRAM tile and next to it, so that no two answers share a link. Two readers in one row use different virtual channels. Where that row is switched off, the reader moves to a free row."),
+        ("vector", "Time of a whole function such as exp or sqrt", None, "cycles", "unknown", C + "VectorUnit.md", "The documents give single instructions. A whole function has to be measured on a card. tt-metal's repository keeps no table of them."),
+        ("noc", "Read of 64 bytes from another tile", 293, "cycles", "documented", NOC_TIMES, "From Tenstorrent's own measurements, in tt-metal. One read, there and back; 205 when the tiles share a row or a column."),
+        ("noc", "Write of 64 bytes to another tile", 293, "cycles", "documented", NOC_TIMES, "From Tenstorrent's own measurements, in tt-metal. One write, until it is confirmed; 210 when the tiles share a row or a column."),
+        ("noc", "Slow case: stream of 64-byte writes", 2.8, "bytes/cycle", "modelled", NOC_TIMES, "Worked out from Tenstorrent's measurement: 256 writes take 5907 cycles. Writes of 1 KB reach 29 and writes of 8 KB 31."),
+        ("dram", "One tile reads one channel, 4 KB at a time", 22.2, "bytes/cycle", "modelled", NOC_TIMES, "Worked out from Tenstorrent's measurement: 256 reads take 47337 cycles. Reads of 256 bytes, a slow case, reach 11."),
+        ("ethernet", "One link, each way", 12.5, "GB/s", "documented", LINK_REPORT, "The line rate."),
+        ("ethernet", "Part of the line rate that data can use", 96, "%", "documented", LINK_REPORT, "From Tenstorrent's own measurements, in tt-metal. The rest is packet headers."),
+        ("ethernet", "One more chip on the way", 711, "ns", "documented", LINK_REPORT, "From Tenstorrent's own measurements, in tt-metal. Routing in one dimension; 874 in two."),
+        ("ethernet", "Slow case: small collectives", "fixed cost first", None, "documented", LINK_REPORT, "From Tenstorrent's own measurements, in tt-metal. Starting costs microseconds whatever the size: 1.2 to launch and 0.8 to connect, then two barriers that grow by 0.95 for each chip on the way."),
+        ("dram", "Read by the best-placed tiles at 14 Gbit/s", 310, "GB/s", "documented", DRAM_REPORT, "From Tenstorrent's own measurements, in tt-metal. Of 336. The chip in this file runs at 12 Gbit/s."),
+        ("dram", "Slow case: readers in the outer rows or columns", "crowded links", None, "documented", DRAM_REPORT, "Twelve readers side by side make the answers of several channels share links, and the memory can't be used in full."),
     ],
     BH: [
         ("dram", "All channels, p150", 512, "GB/s", "documented", REPORT, "From Tenstorrent's tt-perf-report, not the chip's documentation."),
         ("dram", "All channels, p100", 448, "GB/s", "documented", REPORT, "From Tenstorrent's tt-perf-report, not the chip's documentation."),
-        ("dram", "Part of that a program can reach", None, "GB/s", "unknown", BH_PAGE, "Published for Wormhole (92%) but not for Blackhole. It takes a card to measure."),
-        ("l1", "Banks and ports", None, None, "unknown", T + "L1.md", "The page describes Wormhole's banks. The page on the tile says Blackhole has more L1 bandwidth, without a number."),
+        ("dram", "Part of that a program can reach", None, "GB/s", "unknown", LINK_REPORT, "No figure for the whole chip. The report says that one bank measured alone gives 64 GB/s, all that its share of 512 allows."),
+        ("l1", "Banks and ports", None, None, "unknown", COUNTERS, "The counters see six groups of eight ports on L1, against two groups on Wormhole. Neither this page nor the documentation on L1 gives banks or bytes a cycle."),
         ("matrix", "MVMUL at 1.35 GHz, one phase", 5.53, "TFLOP/s", "modelled", C + "MatrixUnit.md", "Worked out: 8 x 16 x 16 multiply-adds, one MVMUL a cycle, 1.35 GHz. The page's own figures are for Wormhole only."),
         ("vector", "SFPMAD at 1.35 GHz", 0.0864, "TFLOP/s", "modelled", C + "VectorUnit.md", "Worked out: 64 operations, one instruction a cycle, 1.35 GHz."),
-        ("vector", "Time of a whole function such as exp or sqrt", None, "cycles", "unknown", C + "VectorUnit.md", "The documents give single instructions. A whole function has to be measured on a card."),
-        ("pcie", "Speed to and from the host", None, "GB/s", "unknown", "BlackholeA0/PCIExpressTile/README.md", "The documents name the link but give no measured speed for Blackhole."),
+        ("vector", "Time of a whole function such as exp or sqrt", None, "cycles", "unknown", C + "VectorUnit.md", "The documents give single instructions. A whole function has to be measured on a card. tt-metal's repository keeps no table of them."),
+        ("pcie", "Speed to and from the host", 26.2, "GB/s", "documented", HOST_REPORT, "From Tenstorrent's own measurements, in tt-metal. To the card in pieces of 4 MB, read off a chart for the p150. From the card about 15.8 at best, in pieces of 1 MB."),
+        ("noc", "Read of 64 bytes from another tile", 373, "cycles", "documented", NOC_TIMES, "From Tenstorrent's own measurements, in tt-metal. One read, there and back; 226 when the tiles share a row or a column."),
+        ("noc", "Write of 64 bytes to another tile", 358, "cycles", "documented", NOC_TIMES, "From Tenstorrent's own measurements, in tt-metal. One write, until it is confirmed; 208 when the tiles share a row or a column."),
+        ("noc", "Slow case: stream of 64-byte writes", 2.6, "bytes/cycle", "modelled", NOC_TIMES, "Worked out from Tenstorrent's measurement: 256 writes take 6228 cycles. Writes of 1 KB reach 42 and writes of 8 KB 61."),
+        ("dram", "One tile reads one group, 4 KB at a time", 40.3, "bytes/cycle", "modelled", NOC_TIMES, "Worked out from Tenstorrent's measurement: 256 reads take 26034 cycles. Reads of 256 bytes, a slow case, reach 11."),
+        ("ethernet", "One link, each way", 50, "GB/s", "documented", LINK_REPORT, "The line rate. Links in a Galaxy run at half of it, says the report."),
+        ("ethernet", "Part of the line rate that data can use", 96, "%", "documented", LINK_REPORT, "From Tenstorrent's own measurements, in tt-metal. The rest is packet headers."),
+        ("ethernet", "One more chip on the way", 515, "ns", "documented", LINK_REPORT, "From Tenstorrent's own measurements, in tt-metal. Routing in one dimension; 619 in two."),
+        ("ethernet", "Slow case: small collectives", "fixed cost first", None, "documented", LINK_REPORT, "From Tenstorrent's own measurements, in tt-metal. Starting costs microseconds whatever the size: 1.4 to launch and 0.7 to connect, then two barriers that grow by 0.64 for each chip on the way."),
+        ("dram", "One group, measured", 64, "GB/s", "documented", LINK_REPORT, "From Tenstorrent's own measurements, in tt-metal. As much as its share of 512 GB/s allows."),
+        ("pcie", "Slow case: 4 KB at a time from the card", 0.3, "GB/s", "documented", HOST_REPORT, "From Tenstorrent's own measurements, in tt-metal. Read off a chart for the p150. To the card about 4.9."),
     ],
 }
 FLOPS = {"Matrix multiply (MVMUL)": (4.096, 2.048, 1.366, 1.024), "Column average or sum (GAPOOL)": (2.048, 1.024, 0.683, 0.512), "Element-wise multiply (ELWMUL)": (0.256, 0.128, 0.085, 0.064)}
@@ -198,7 +224,8 @@ def memory(chip) -> list[dict]:
          "size": D(12 * 2**30, "bytes", WH_PAGE, r"exposing 12 GiB of GDDR6") if wh else D(32 * 2**30, "bytes", BH_PAGE, r"exposing 32 GiB of GDDR6", "28 GiB on a p100."),
          "banks": D(12, "channels", DRAM_T, r"collectively exposing 12x 1 GiB channels", "1 GiB each, two behind each group of three tiles.") if wh
          else D(8, "groups", "BlackholeA0/NoC/MemoryMap.md", r"DRAM tiles: group index rather than tile index, i\.e\. a value between `0` and `7`", "4 GiB each, seen through three tiles. A p100 has 7."),
-         "latency": U(DRAM_T if wh else "BlackholeA0/NoC/README.md", "The documents give the network's delay a hop but not the memory's own."),
+         "latency": {"value": 397 if wh else 481, "unit": "cycles", "kind": "documented", "source": NOC_TIMES, "note": "From Tenstorrent's own measurements, in tt-metal. One 64-byte read by a tile, there and back over NoC 1, so the network is in it. 500 over NoC 0." if wh
+                     else "From Tenstorrent's own measurements, in tt-metal. One 64-byte read by a tile, there and back, so the network is in it. The same over both NoCs."},
          "bandwidth": D(288, "GB/s", DRAM_T, r"this is 288 GB/s in aggregate", "In theory, reads and writes together.") if wh
          else {"value": 512, "unit": "GB/s", "kind": "documented", "source": REPORT, "note": "A p150, from Tenstorrent's tt-perf-report. A p100 has 448."}},
         {"id": "l1", "name": "L1 memory", "kind": "scratchpad", "next": "dram", "count": 1, "shared_by": "everything in one Tensix tile, and other tiles over the networks",
@@ -206,12 +233,12 @@ def memory(chip) -> list[dict]:
                   + ("" if wh else " A block that searches it for tags can help software build a cache in it."),
          "size": D(1464 * 1024, "bytes", T + "README.md", r"1464 KiB \(Wormhole\)") if wh else D(1536 * 1024, "bytes", T + "README.md", r"1536 KiB \(Blackhole\)"),
          "banks": D(16, None, T + "L1.md", r"16 banks of 91\.5 KiB", "91.5 KiB each, behind 16 access ports, some shared by several units. Two users of one bank in the same cycle: one waits.") if wh
-         else U(T + "L1.md", "The page describes Wormhole's banks and ports and gives no number for Blackhole."),
+         else U(T + "L1.md", "The page describes Wormhole's banks and ports and gives no number for Blackhole. tt-metal's page on the counters names six groups of eight ports and no width."),
          "line": D(16, "bytes", T + "L1.md", r"one 128-bit read or one 128-bit write per cycle", "The width of one access, not a cache line. A smaller write takes five cycles.") if wh
-         else U(T + "L1.md", "The page gives the width of Wormhole's banks only."),
+         else U(T + "L1.md", "The page gives the width of Wormhole's banks only. tt-metal's page on the counters names six groups of eight ports and no width."),
          "latency": l1_load,
          "bandwidth": W(256, "bytes/cycle", T + "L1.md", "16 banks of 16 bytes each. A unit reaches only its own ports: one unpacker 64, both 80, a packer 16, each network 32 in and 32 out.") if wh
-         else U(T + "README.md", "The page says Blackhole has more than Wormhole, without a number.")},
+         else U(T + "README.md", "The page says Blackhole has more than Wormhole, without a number. tt-metal's page on the counters names six groups of eight ports and no width.")},
         {"id": "iram", "name": "Instruction memory of NC", "kind": "scratchpad", "next": "l1", "count": 1, "shared_by": "one RISC-V core, NC",
          "about": "Plain memory for code. The mover fills it when the program asks.",
          "size": D(16384, "bytes", T + "BabyRISCV/InstructionRAM.md", r"16 KiB core-local instruction RAM", "" if wh else "That page covers both chips. The page on the cores says Blackhole fetches instructions only from L1.")},
@@ -222,12 +249,12 @@ def memory(chip) -> list[dict]:
                     "about": "A real cache, for code only. A program has to clear it after writing new code to L1. It can fetch the lines that follow once software turns that on.",
                     "coherent": D(False, None, IC, r"If writing new instructions to L1 and then writing to `RISCV_IC_INVALIDATE_InvalidateAll` to flush", "Software clears it."),
                     "size": D(size, "bytes", IC, SIZES), "line": D(16, "bytes", IC, r"requests the 16-byte cache lines after the current one"),
-                    "ways": U(IC, "The page doesn't say how lines are placed."), "replacement": U(IC, "The page doesn't say.")})
+                    "ways": U(IC, "The page doesn't say how lines are placed. tt-metal's kernel library documents and its reports don't say either."), "replacement": U(IC, "The page doesn't say. tt-metal's kernel library documents and its reports don't say either.")})
     if not wh:
         out.append({"id": "dcache", "name": "Data cache of each RISC-V core", "kind": "cache", "next": "l1", "count": 5, "shared_by": "one RISC-V core",
                     "about": "A real cache, for loads from L1. It doesn't notice when another unit writes to L1, so a program must clear it with a fence. About 1 request in 125 clears it anyway.",
                     "size": D(64, "bytes", RV, r"a mere 64 bytes: 4 lines of 16 bytes each"), "line": D(16, "bytes", RV, r"4 lines of 16 bytes each"),
-                    "ways": U(RV, "The page doesn't say how lines are placed."), "replacement": U(RV, "The page doesn't say."),
+                    "ways": U(RV, "The page doesn't say how lines are placed. tt-metal's kernel library documents and its reports don't say either."), "replacement": U(RV, "The page doesn't say. tt-metal's kernel library documents and its reports don't say either."),
                     "coherent": D(False, None, RV, r"The entire L0 data cache will be flushed by any `fence`", "A fence clears it."),
                     "write": D("through", None, RV, r"the L0 data cache is never dirty", "A store drops the line from the cache."), "latency": own_load})
     for id_, who, n, size in (("local_big", "B and NC", 2, big), ("local_small", "T0, T1 and T2", 3, small)):
@@ -256,7 +283,7 @@ def memory(chip) -> list[dict]:
         {"id": "eth_l1", "name": "L1 of an Ethernet tile", "kind": "scratchpad", "next": "dram", "count": 1, "shared_by": "one Ethernet tile, and other tiles over the networks",
          "about": "Plain memory. Tenstorrent's firmware uses part of it.",
          "size": D(256 * 1024, "bytes", "WormholeB0/EthernetTile/L1.md", r"256 KiB of scratchpad RAM") if wh else D(512 * 1024, "bytes", "BlackholeA0/EthernetTile/README.md", r"512 KiB of RAM called L1"),
-         "banks": D(16, None, "WormholeB0/EthernetTile/L1.md", r"16 banks of 16 KiB") if wh else U("BlackholeA0/EthernetTile/L1.md", "The page describes Wormhole's.")},
+         "banks": D(16, None, "WormholeB0/EthernetTile/L1.md", r"16 banks of 16 KiB") if wh else U("BlackholeA0/EthernetTile/L1.md", "The page describes Wormhole's. tt-metal's kernel library documents and its reports don't say either.")},
     ]
     if not wh:
         line = D(64, "bytes", CPU, r"with 64-byte lines")
@@ -279,7 +306,7 @@ def memory(chip) -> list[dict]:
         for id_, name, to, size, ways, words, start in (("cpu_tlb2", "Second-level TLB", None, 1024, 1, r"1024 entry direct-mapped L2 TLB", {}), ("cpu_dtlb", "Data TLB", "cpu_tlb2", 64, "full", r"64 entry fully-associative L1D TLB", {"for": "cpu_l1d"}),
                                                         ("cpu_itlb", "Instruction TLB", "cpu_tlb2", 64, "full", r"64 entry fully-associative L1I TLB", {"for": "cpu_l1i", "holds": "instructions"})):
             out.append({"id": id_, "name": f"{name} of an x280", "kind": "tlb", "next": to, "count": 4, "shared_by": "one x280 processor", **start, "about": "Remembers address translations, when the program uses virtual memory.",
-                        "size": D(size, "pages", CPU, words, "One address translation each."), "line": U(CPU, "The page counts translations and doesn't give the page size."), "ways": D(ways, None, CPU, words),
+                        "size": D(size, "pages", CPU, words, "One address translation each."), "line": W(4096, "bytes", "BlackholeA0/L2CPUTile/MemoryMap.md", "The smallest page. Pages of 2 MiB, 1 GiB and 512 GiB exist too, and the documents don't say whether an entry can hold one whole."), "ways": D(ways, None, CPU, words),
                         "coherent": D(False, None, CPU, r"The MMU TLB caches are not coherent")})
     return out
 
