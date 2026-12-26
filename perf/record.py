@@ -84,6 +84,8 @@ def problems(rec) -> list[str]:
     if rec["limit"] is not None and need("limit", rec["limit"], "value", "unit", "reason", "source"):
         num("limit.value", rec["limit"]["value"])
         source("limit", rec["limit"])
+        if not set(rec["limit"].get("covers") or []) <= {"arithmetic", "bandwidth", "latency"}:
+            bad.append("limit.covers can only hold arithmetic, bandwidth and latency")
     total, seen = num("unexplained", rec["unexplained"], 0, 1), set()
     for i, c in enumerate(rec["causes"]):
         w = f"causes[{i}]"

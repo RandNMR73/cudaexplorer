@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import attempts  # noqa: E402
+import reach  # noqa: E402
 import cli  # noqa: E402
 import closeups  # noqa: E402
 import energy  # noqa: E402
@@ -42,7 +43,7 @@ JOB = [sys.executable, str(Path(__file__).resolve().parents[1] / "job/cli.py")]
 HELP = ("Says why a function is slow on the hardware here, from evidence. Call explain with an absolute path, then read_record for the parts "
         "you need. Every number has a source: measured, sampled, translated, modelled, simulated or recorded; never report a modelled "
         "number as a measurement, and always pass on `unexplained` and the caveats. "
-        "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
+        "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat. The goal is the hardware's limit, not the first gain: `reach` says how close it is after every change, and `stop` when to end. Then finish_goal gives the gain to report, and short of the limit it asks what holds it. "
         "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip. "
         "To design a chip from Verilog, call designs: it lists the stages from source to layout. Then run_stage, change one thing, run_stage again, and read since_last.")
 PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels", "part", "lines", "energy", "advice", "caveats")
@@ -103,6 +104,7 @@ TOOLS = [
          "could save. at_most is arithmetic, not a prediction: a cause with 40% of the time can't save more than 40%. `aside` is time that no change to the program can save: this profiler's own, and other programs'. `lines` is the same for the costliest lines, all their causes together. `limits` is how near the hardware's least possible time it is, or \"not known\".",
          {"id": ID, "by": BY}, ["id"]),
     tool("start_goal", "Begin making a program faster", "Begins a record of attempts for one program or function: runs it as it is, checks that its results are right, times it several times and explains it. "
+         "The goal is the least time the hardware allows, unless a person set another with until. `reach` has two limits: `now`, for the work the program does as it is, and `task`, for the least work the task needs, known only when somebody states it with state_limit. "
          "The answer has `next` (bottlenecks in order) and the goal's id. Then edit the code yourself and call try_change. Nothing here edits your files. "
          "Give file with function, or command with folder and safe_to_repeat. Always give one check: check, same_output or expected_file. Takes from seconds to minutes: a command runs about 14 times.",
          {"file": {**STR, "description": "absolute path of a source file whose function to improve; leave out with command"},
@@ -122,21 +124,38 @@ TOOLS = [
           "aim": {"type": "string", "enum": ["time", "memory"], "description": "with command: memory makes it a goal to hold less at the peak. The verdicts are then smaller and larger, and time is only noted. time when left out"},
           "runs": {"type": "integer", "minimum": 1, "maximum": 100, "description": "timings of each version; 5 for a command. 15 or more make a small gain clearer"},
           "by": BY,
+          "until": {"type": "number", "exclusiveMinimum": 0, "description": "a cost that is good enough, in the cost's own unit (seconds for a command). Only when the person gave one; it is never the limit"},
           "note": {**STR, "description": "what the goal is, in your words"}}, runs=True),
     tool("try_change", "Measure a change", "Call it after you edited the code, with one change at a time. It builds, checks the results, times the new code beside the best version so far, in turns, explains it, and keeps the attempt "
          "whatever came of it. verdict: faster; slower; unclear (the difference is inside the noise, so it is not a gain); wrong (it broke: never a gain, however fast); for a goal by energy, less or more. `energy.warning` says when time and energy went opposite ways. Only a gain becomes the new best; after any other, "
-         "put the files back from best_files before the next idea, unless you want to keep building on it. Code that was already tried is refused. The answer lists every attempt, what to do next, and `stop`.",
+         "put the files back from best_files before the next idea, unless you want to keep building on it. Code that was already tried is refused. The answer lists every attempt, what to do next, `reach` (the percent of the limit reached, with its arithmetic; not known when a part isn't) and `stop`. "
+         "When a change removes work the limit falls too, so the percent can fall after a real gain: `reach.before` then has the old limit. After several attempts without a gain, make another kind of change: kinds_not_tried lists them.",
          {"note": {**STR, "description": "what you changed and why, in a few words. Kept, so that nobody tries it twice"},
           "cause": {**STR, "description": "the id of the bottleneck in next that this is meant to fix"},
+          "kind": {"type": "string", "enum": list(reach.KINDS), "description": "what kind of change it is. " + "; ".join(f"{k}: {w}" for k, w in reach.KINDS.items()) + ". finish_goal asks about every kind that no attempt has"},
           "goal": {**STR, "description": "the goal's id; needed when several are open"},
           "again": {"type": "boolean", "description": "measure it even if this same code was tried before, for example when the change is outside the folder"}}, ["note"], runs=True),
-    tool("goal", "Read a goal", "A goal and every attempt at it, also the failed ones: look here before trying an idea. Runs nothing. `stop` says whether to go on, and if not, why: near_limit (little is left to gain on this "
-         "hardware) or stuck (several attempts in a row gained nothing). With list, every goal.",
+    tool("goal", "Read a goal", "A goal and every attempt at it, also the failed ones: look here before trying an idea. Runs nothing. `reach` is how close the best version is to the hardware's limit. `stop.stop` says whether to end, and `stop.reason` why: near_limit "
+         "(only less work would help) or target (the cost a person asked for). With the reason stuck, go on with another kind of change. With list, every goal.",
          {"goal": {**STR, "description": "the goal's id; the open one when left out"}, "attempt": {"type": "integer", "minimum": 1, "description": "one attempt in full, with the text of its change"},
           "list": {"type": "boolean", "description": "true: all goals, one line each"}}),
     tool("finish_goal", "End a goal", "Times the first version and the best one side by side, checks the results again, and ends the goal. `final` is the gain to report, with its range. The folder must hold the best version. "
-         "Takes as long as start_goal.",
-         {"goal": {**STR, "description": "the goal's id; the open one when left out"}, "drop": {"type": "boolean", "description": "true: end it without running anything, and with no final gain"}}, runs=True),
+         "Takes as long as start_goal. When the best version isn't at the limit, give held_by, evidence and not_tried, or it is refused with what is missing: going on is better than a weak explanation.",
+         {"goal": {**STR, "description": "the goal's id; the open one when left out"}, "held_by": {**STR, "description": "what holds the best version where it is, such as the cause that is left and why it can't go"},
+          "evidence": {"type": "array", "items": STR, "minItems": 1, "description": "what shows it: numbers of attempts, or ids of saved records"},
+          "not_tried": {"type": "object", "properties": {k: STR for k in reach.MUST}, "additionalProperties": False, "description": "for each kind of change that no attempt has, why it wasn't tried"},
+          "drop": {"type": "boolean", "description": "true, only when the person wants to stop now: end it without running anything, with no final gain and the gap unexplained"}}, runs=True),
+    tool("state_limit", "State a limit you counted", "Keeps one part of the least time for a goal, in your own numbers, when `reach` says that part isn't known. Runs nothing. The least time is count / rate. Count from the code and the data: rounds of a loop, bytes "
+         "to read, operations. Take the rate from this hardware's documented or measured numbers (chip, instruction, close_up), never from the program's own time or from the time you hope for. A percentage is shown once arithmetic, bandwidth and latency are all known. "
+         "What you state is marked as stated and doesn't end a goal by itself. If you can't count a part, leave it unknown.",
+         {"goal": {**STR, "description": "the goal's id; the open one when left out"},
+          "of": {"type": "string", "enum": ["now", "task"], "description": "now: the work a version does as it is. task: the least work that any program for the task needs"},
+          "part": {"type": "string", "enum": list(reach.PARTS), "description": "latency is work that waits for the work before it, one after another"},
+          "count": {"type": "number", "minimum": 0, "description": "how much there is to do; 0 when there is none of it"}, "unit": {**STR, "description": "of what: rounds, bytes, multiplications"},
+          "rate": {"type": "number", "exclusiveMinimum": 0, "description": "how many a second the hardware does at most"},
+          "count_from": {**STR, "description": "where the count comes from"}, "rate_from": {**STR, "description": "where the rate comes from"},
+          "count_source": {"type": "string", "enum": list(reach.SOURCES)}, "rate_source": {"type": "string", "enum": list(reach.SOURCES)},
+          "attempt": {"type": "integer", "minimum": 0, "description": "with now: which version, 0 for the first. The best one when left out"}}, ["of", "part", "count", "count_from"]),
     tool("job", "Explain a job on many devices", "Joins the recordings of one job on many GPUs, chips or processes (PyTorch's profiler, Nsight Systems' SQLite export, rocprof, XProf, this profiler's own marks): "
          "which rank holds up the others and why, exchanges split into moving data and waiting, slow links, the longest chain, and what to fix first with the most it could save. Runs nothing. It writes small summaries into a folder `parts` "
          "beside the recordings. The answer has a record's id for next_steps, and `file`, which close_up's job/job takes.",
@@ -215,6 +234,8 @@ def check(schema, args):
             raise cli.Refused(f"{k} must be of type {p['type']}.")
         if "enum" in p and v not in p["enum"]:
             raise cli.Refused(f"{k} must be one of: {', '.join(p['enum'])}.")
+        if p["type"] == "number" and (v < p.get("minimum", v) or v <= p.get("exclusiveMinimum", v - 1)):
+            raise cli.Refused(f"{k} must be {'0 or more' if 'minimum' in p else 'above 0'}.")
         if p["type"] == "integer" and not p.get("minimum", v) <= v <= p.get("maximum", v):
             raise cli.Refused(f"{k} must be {p['minimum']} or more" + (f", and at most {p['maximum']}." if "maximum" in p else "."))
 
@@ -516,7 +537,7 @@ class Server:
     def do_start_goal(self, args):
         if ("file" in args) == ("command" in args):
             raise cli.Refused("Give either file, with function, or command.")
-        argv = ["optimize", "--brief", *(f"--{k}={args[k]}" for k in ("on", "target", "threads", "runs", "note", "flags", "by") if k in args)]
+        argv = ["optimize", "--brief", *(f"--{k}={args[k]}" for k in ("on", "target", "threads", "runs", "note", "flags", "by", "until") if k in args)]
         argv += [f"--{k}={shlex.join(self.words(args, k))}" for k in ("check", "build") if k in args]
         argv += ["--same-output"] * bool(args.get("same_output")) + ([f"--expect={args['expected_file']}"] if "expected_file" in args else [])
         argv += ["--memory"] * (args.get("aim") == "memory")
@@ -539,7 +560,7 @@ class Server:
         return args[name]
 
     def do_try_change(self, args):
-        return self.run(["try", "--brief", *(f"--{k}={args[k]}" for k in ("goal", "cause") if k in args), *["--again"] * bool(args.get("again")), "--", args["note"]])
+        return self.run(["try", "--brief", *(f"--{k}={args[k]}" for k in ("goal", "cause", "kind") if k in args), *["--again"] * bool(args.get("again")), "--", args["note"]])
 
     def do_goal(self, args):
         if args.get("list"):
@@ -552,7 +573,12 @@ class Server:
         return attempts.brief(attempts.view(g))
 
     def do_finish_goal(self, args):
-        return self.run(["finish", "--brief", *["--drop"] * bool(args.get("drop")), *(["--", args["goal"]] if "goal" in args else [])])
+        said = [*([f"--held-by={args['held_by']}"] if "held_by" in args else []), *(f"--evidence={x}" for x in args.get("evidence", [])), *(f"--not-tried={k}={w}" for k, w in args.get("not_tried", {}).items())]
+        return self.run(["finish", "--brief", *["--drop"] * bool(args.get("drop")), *said, *(["--", args["goal"]] if "goal" in args else [])])
+
+    def do_state_limit(self, args):
+        g = attempts.limit(attempts.find(args.get("goal")), args["of"], args["part"], args["count"], args.get("unit"), args.get("rate"), args["count_from"], args.get("rate_from"), args.get("count_source", "counted"), args.get("rate_source"), args.get("attempt"))
+        return attempts.brief(attempts.view(g))
 
     def do_forms(self, args):
         if not Path(args["file"]).is_file():
@@ -607,6 +633,7 @@ def main():
     inp, out = os.fdopen(os.dup(0), encoding="utf-8", errors="replace"), os.fdopen(os.dup(1), "w", encoding="utf-8")
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
     os.dup2(2, 1)
+    attempts.AGENT = True
 
     def stop(*_):
         raise SystemExit(0)
