@@ -90,7 +90,7 @@ typedef struct {
     int inside;                 // in Python's allocator, whose own calls to malloc don't count again
     int forking;
     Many many[16];
-    uint32_t seen[SEEN], code[256];
+    uint64_t seen[SEEN], code[256];     // whole numbers: of half of one, two pieces of code now and then had the same, and the second was never written
     struct { uintptr_t code, file; uint64_t id, gone; } known[64];      // code whose identity this thread worked out, and wrote, when `gone` codes had been freed
 } T;
 
@@ -225,11 +225,11 @@ static int peek(uintptr_t a, void *to, size_t n) {
 static inline uintptr_t word(uintptr_t a) { return *(uintptr_t *)a; }
 
 static void code_out(T *t, uint64_t id, uintptr_t code) {
-    uint32_t h = (uint32_t)(id >> 7) | 1;
+    uint32_t h = (uint32_t)(id >> 7);
     for (int i = 0; i < 8; i++) {
-        uint32_t *s = &t->code[(h + i) & 255];
-        if (*s == h) return;
-        if (!*s || i == 7) { *s = h; break; }
+        uint64_t *s = &t->code[(h + i) & 255];
+        if (*s == id) return;
+        if (!*s || i == 7) { *s = id; break; }
     }
     uint8_t buf[CHUNK / 2];
     size_t n = 0;
@@ -302,11 +302,11 @@ static int python_frames(T *t, T *owner, uint64_t *out, int safe) {
 static uint64_t stack_out(T *t, const uint64_t *w, int native, int python) {
     uint64_t h = 1469598103934665603ull;
     for (int i = 0; i < native + python * 2; i++) h = mix(h, w[i]);
-    uint32_t s = (uint32_t)(h >> 32) | 1;
+    uint32_t s = (uint32_t)(h >> 32);
     for (int i = 0; i < 16; i++) {
-        uint32_t *p = &t->seen[(s + i) & (SEEN - 1)];
-        if (*p == s) return h;
-        if (!*p || i == 15) { *p = s; break; }
+        uint64_t *p = &t->seen[(s + i) & (SEEN - 1)];
+        if (*p == h) return h;
+        if (!*p || i == 15) { *p = h; break; }
     }
     uint64_t head_[] = {h, native | (uint64_t)python << 32};
     put(t, R_STACK, head_, 2, w, (native + python * 2) * 8);
