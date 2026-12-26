@@ -1918,7 +1918,8 @@
     "value": 4,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
    }
   },
   {

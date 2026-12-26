@@ -431,7 +431,8 @@
     "unit": "core",
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
-    "by": "InstLatx64"
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core's two threads alone."
    },
    "bandwidth": {
     "value": 32,
@@ -597,7 +598,8 @@
     "unit": "core",
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
-    "by": "InstLatx64"
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core's two threads alone."
    },
    "latency": {
     "value": 5,
@@ -652,7 +654,8 @@
     "unit": "core",
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
-    "by": "InstLatx64"
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core's two threads alone."
    },
    "inclusive": {
     "value": false,
@@ -1003,7 +1006,7 @@
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
     "by": "InstLatx64",
-    "note": "Zeros. Moves go at 5 a cycle there; Chips and Cheese measured 5.68."
+    "note": "Zeros: given as one in 0.169 cycles. Moves go at 5 a cycle there; Chips and Cheese measured 5.68."
    },
    "cases": [
     {
@@ -1372,7 +1375,9 @@
     "value": 1,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
    }
   },
   {
@@ -1407,7 +1412,9 @@
     "value": 1,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
    }
   },
   {
@@ -1433,7 +1440,9 @@
     "value": 1,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
    }
   },
   {
@@ -1459,7 +1468,9 @@
     "value": 1,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
    }
   },
   {
@@ -1482,7 +1493,9 @@
     "value": 1,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
    }
   },
   {
@@ -1505,7 +1518,9 @@
     "value": 1,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
    },
    "note": "Two a cycle when they are 512 bits wide."
   },
@@ -1529,7 +1544,9 @@
     "value": 1,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
    }
   },
   {
@@ -1552,7 +1569,9 @@
     "value": 1,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
+    "note": "Up to 12 a cycle in all, on 12 ports."
    }
   },
   {
@@ -1755,7 +1774,8 @@
     "value": 2,
     "unit": "a cycle",
     "kind": "documented",
-    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86SchedAlderlakeP.td",
+    "by": "LLVM's authors",
     "note": "Ports 0 and 6."
    }
   },
@@ -1773,10 +1793,10 @@
    "rate": {
     "value": 1,
     "unit": "a cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
     "by": "Chips and Cheese",
-    "note": "2 in a very short loop."
+    "note": "Worked out: a jump in the first target buffer costs no lost cycle. 2 in a very short loop."
    }
   },
   {

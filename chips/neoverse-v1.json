@@ -178,9 +178,9 @@
    "name": "A store read back by a load, at best",
    "value": 4,
    "unit_of": "cycles",
-   "kind": "documented",
+   "kind": "modelled",
    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-   "note": "Arm says that it takes no longer than a hit in the first cache."
+   "note": "Worked out: Arm says that it takes as long as a hit in the first cache, which is 4."
   },
   {
    "unit": "ls",
@@ -353,9 +353,9 @@
    "bandwidth": {
     "value": 20,
     "unit": "bytes a cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Five instructions, as many as the decoders take. Chips and Cheese saw 4."
+    "note": "Worked out from the five decoders. Chips and Cheese saw four instructions."
    },
    "misses_in_flight": {
     "value": 12,
@@ -751,9 +751,9 @@
    "width": {
     "value": 8,
     "unit": "ops a cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Chips and Cheese got 6 instructions a cycle out of it, and 12 when they were pairs of NOPs."
+    "note": "Worked out: Arm's talk on the next core draws 8 and doesn't list it as new. Chips and Cheese got 6 instructions a cycle out of it, and 12 when they were pairs of NOPs."
    }
   },
   {
@@ -865,8 +865,9 @@
    "width": {
     "value": 8,
     "unit": "ops a cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Worked out: Arm's talk on the next core draws 8 and doesn't list it as new. LLVM's table has 8 too.",
     "others": [
      {
       "value": 6,
@@ -1351,7 +1352,8 @@
     "value": 1,
     "unit": "unit",
     "kind": "documented",
-    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
    },
    "rate": {
     "value": 1,
@@ -1375,7 +1377,8 @@
     "value": 1,
     "unit": "unit",
     "kind": "documented",
-    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
    },
    "rate": {
     "value": 1,
@@ -1811,21 +1814,20 @@
    "name": "Divide",
    "example": "sdiv x0, x1, x2",
    "latency": {
-    "value": 20,
+    "value": 7,
     "unit": "cycles",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
     "by": "LLVM's authors",
-    "note": "For 64 bits; the table keeps only the longest.",
-    "most": true
+    "note": "One number for all in this table. On Neoverse N1 and N2, Arm gives 5 to 20 for 64 bits."
    },
    "rate": {
-    "value": 0.2,
+    "value": 0.14,
     "unit": "a cycle",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
     "by": "LLVM's authors",
-    "note": "Given as 5 cycles of the unit."
+    "note": "Given as 7 cycles of the unit."
    }
   },
   {

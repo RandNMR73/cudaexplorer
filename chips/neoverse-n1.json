@@ -730,9 +730,9 @@
    "width": {
     "value": 1,
     "unit": "taken jump a cycle",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://hc33.hotchips.org/assets/program/conference/day1/20210818_Hotchips_NeoverseN2.pdf",
-    "note": "It looks at 8 instructions a cycle."
+    "note": "Worked out: Arm lists two a cycle as new in N2, and here a jump in the smallest buffer costs no cycle. It looks at 8 instructions a cycle."
    },
    "latency": {
     "value": 11,

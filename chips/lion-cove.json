@@ -372,7 +372,8 @@
     "unit": "core",
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
-    "by": "InstLatx64"
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core alone."
    },
    "bandwidth": {
     "value": 32,
@@ -540,7 +541,8 @@
     "unit": "core",
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
-    "by": "InstLatx64"
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core alone."
    },
    "latency": {
     "value": 4,
@@ -587,7 +589,8 @@
     "unit": "core",
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
-    "by": "InstLatx64"
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core alone."
    },
    "latency": {
     "value": 9,
@@ -636,7 +639,8 @@
     "unit": "core",
     "kind": "documented",
     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00C0662_ArrowLake_08_BC_NewMemLat.txt",
-    "by": "InstLatx64"
+    "by": "InstLatx64",
+    "note": "Its mask of who shares it has this core alone."
    },
    "inclusive": {
     "value": false,
