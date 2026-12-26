@@ -72,18 +72,23 @@ The build runs on made-up inputs, and the same source runs on this Mac's own cor
 within the source's `//@ tolerance` (1e-5 unless it says), because they legitimately can: a chip with a fused multiply-add rounds once where another
 rounds twice, and `-ffast-math` lets the compiler add in another order for each vector length. The largest difference is always shown.
 
-### Inside five of them
+### Inside fourteen cores
 
-`chips/zen4.json`, `zen5.json`, `sapphire-rapids.json`, `granite-rapids.json` and `neoverse-v2.json` hold the parts of each core and its caches and TLBs, in the formats of `core/FORMAT.md` and
-`cache/FORMAT.md`. `python3 explorer.py cache --chip zen4` prints the memory levels, and with a file it sends the program's call through them.
+These files in `chips/` hold the parts of each core and its caches and TLBs, in the formats of `core/FORMAT.md` and `cache/FORMAT.md`: `zen3`, `zen4`, `zen5`, `golden-cove`,
+`sapphire-rapids`, `granite-rapids`, `lion-cove`, `skymont`, `neoverse-n1`, `neoverse-n2`, `neoverse-v1`, `neoverse-v2`, `neoverse-v3` and `cortex-x925`. Each also says what its
+branch predictor can remember, which pairs of instructions join, when a load gets its value from a waiting store, what the prefetchers follow, what a line passed between
+cores costs, and which code is slow though it is right.
+`python3 explorer.py cache --chip zen4` prints the memory levels, and with a file it sends the program's call through them.
 Nothing in these files was measured here: every number is somebody else's and says whose, and where two disagree the other one stays beside it. What nobody
-publishes, such as the Neoverse V2's load queue, is marked unknown.
+publishes, such as the largest number of rounds of a loop that Golden Cove can predict, is marked unknown and says who was read.
 
 - **Zen 5** is the server and desktop core, which works on 512 bits at once. Notes say where the laptop version differs.
-- **Granite Rapids**: many numbers were measured on Meteor Lake, a laptop chip with the same Redwood Cove core, and each says so beside the number, on the page and in the commands. Numbers from a page about the core and no chip say `the core in general`. Its register files, its schedulers for memory, its load
-  and store queues and the cost of a wrong guess are unknown.
+- **Granite Rapids**: many numbers were measured on Meteor Lake, a laptop chip with the same Redwood Cove core, and each says so beside the number, on the page and in the commands. Numbers from a page about the core and no chip say `the core in general`. The cost of a wrong guess is Sapphire Rapids'.
 - LLVM has no table for either, so their costs come from measurements others published, and cycles from `llvm-mca` are Zen 4's and Sapphire Rapids'.
 - Where a core has several schedulers, each is a part of its own. How the chip chooses among them isn't published: a model has to pick a rule.
+
+`chips/apple_m1.json`, `apple_m2.json` and `apple_m4.json` hold Apple's other chips in the same way, with both kinds of core. The compiler has no model of them, so nothing here simulates code for them.
+The M1 is known best; of the M2 and M4 no page that can be read gives latencies, and of their efficiency cores little but the caches. The M4's matrix unit (SME) is among its facts.
 
 `python3 chips/sources.py zen5` fetches the pages a file names and lists the numbers it can't find on them. It needs the network and saves nothing.
 

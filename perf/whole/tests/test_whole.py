@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -70,8 +71,155 @@ for k in range(8):
 """
 
 
+TWO_C = r"""#include <fcntl.h>
+#include <unistd.h>
+#define N __attribute__((noinline))
+static int out; static char some[4000]; volatile int z;
+N void three(int n) { write(out, some, n); z++; }
+N void two(int n) { three(n); z++; }
+N void one(int n) { two(n); z++; }
+int main(void) {
+    out = open("/dev/null", O_WRONLY);
+    for (int i = 0; i < 300; i++) {
+        one(1000);
+        one(2000);
+    }
+    return 0;
+}
+"""
+TWO_PY = r"""import os, lib
+out = os.open("/dev/null", os.O_WRONLY)
+a, b = bytes(1000), bytes(2000)
+for i in range(300):
+    lib.high(out, a)
+    lib.high(out, b)
+"""
+WRITES = r"""import os, sys, threading
+out = os.open("/dev/null", os.O_WRONLY)
+def go(first):
+    for turn in range(60):
+        for k in range(first, 8, 2):
+            # the same code but for the size, so that all of it can lie where the last file's lay
+            code = compile("for _ in range(5): write(out, some)\n", f"/x/part{k}.py", "exec")
+            exec(code, {"write": os.write, "out": out, "some": bytes(1000 + k)})
+            del code
+both = [threading.Thread(target=go, args=(i,)) for i in (0, 1)]
+[t.start() for t in both]
+[t.join() for t in both]
+"""
+IDLE_C = r"""#include <pthread.h>
+#include <string.h>
+#include <sys/time.h>
+#include <time.h>
+#include <unistd.h>
+static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t c = PTHREAD_COND_INITIALIZER;
+static volatile int stop;
+static void *signal_(void *x) {
+    pthread_mutex_lock(&m);
+    while (!stop) {
+        struct timeval n;
+        gettimeofday(&n, 0);
+        long at = n.tv_usec * 1000l + 10000000;
+        struct timespec t = {n.tv_sec + at / 1000000000, at % 1000000000};
+        pthread_cond_timedwait(&c, &m, &t);
+    }
+    pthread_mutex_unlock(&m);
+    return x;
+}
+static void *sleep_(void *x) { while (!stop) usleep(10000); return x; }
+static void *worker(void *x) {      /* asks for work every 2 ms, and is told once that there is some */
+    pthread_mutex_lock(&m);
+    while (!stop) {
+        struct timeval n;
+        gettimeofday(&n, 0);
+        long at = n.tv_usec * 1000l + 2000000;
+        struct timespec t = {n.tv_sec + at / 1000000000, at % 1000000000};
+        pthread_cond_timedwait(&c, &m, &t);
+    }
+    pthread_mutex_unlock(&m);
+    return x;
+}
+static void *ticks(void *x) { for (int i = 0; i < 12; i++) usleep(50000); return x; }
+int main(int n, char **v) {
+    if (n < 2) return 2;
+    pthread_t t;
+    int few = !strcmp(v[1], "ticks"), woken = !strcmp(v[1], "woken");
+    pthread_create(&t, 0, few ? ticks : woken ? worker : !strcmp(v[1], "sleep") ? sleep_ : signal_, 0);
+    struct timespec a, b;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
+    double s = 0, enough = few ? 0.08 : woken ? 0.03 : 0.5;
+    if (woken) for (int i = 0; i < 6; i++) usleep(50000);      /* an event loop with nothing to do, and then some work */
+    do {
+        for (int i = 0; i < 1000000; i++) s = s * 0.999 + i;
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
+    } while (b.tv_sec - a.tv_sec + (b.tv_nsec - a.tv_nsec) * 1e-9 < enough);
+    pthread_mutex_lock(&m);
+    stop = 1;
+    if (woken) pthread_cond_signal(&c);
+    pthread_mutex_unlock(&m);
+    pthread_join(t, 0);
+    return s < 0;
+}
+"""
+
+
 @unittest.skipUnless(READY, "needs a Mac with an Apple chip and clang")
 class Whole(unittest.TestCase):
+    def test_a_function_that_two_lines_call_is_two_places(self):
+        here = Path(self.tmp.name).resolve() / "two"
+        here.mkdir()
+        (here / "two.c").write_text(TWO_C)
+        subprocess.run(["/usr/bin/clang", "-g", "-O1", str(here / "two.c"), "-o", str(here / "two")], check=True)
+        (here / "lib.py").write_text("import os\ndef low(out, some): os.write(out, some)\ndef high(out, some): low(out, some)\n")
+        (here / "two.py").write_text(TWO_PY)
+        starter, library = explain.build()
+        for name, command, lines in (("c", [here / "two"], (11, 12)), ("python", [sys.executable, here / "two.py"], (5, 6))):
+            logs = here / f"logs-{name}"
+            logs.mkdir()
+            explain.run([starter, "plain", str(here / name), *map(str, command)], dict(explain.watching(logs), PERF_WHOLE_ADD=str(library)))
+            seen = Counter()
+            for p in R.folder(logs):
+                n = names.Names(p)
+                rows = [m for r in [*p.many.values(), *p.calls.values()] for m in r if p.kinds.get(m.kind) == "write" and m.stack in p.stacks]
+                for m in rows:
+                    n.add(p.stacks[m.stack])
+                names.Names.resolve([n])
+                for m in rows:
+                    native, python = p.stacks[m.stack]
+                    at = [names.python_line(p.codes[c], o) for c, o in python] if name == "python" else [f[2] for pc in native for f in n.known.get(pc, ()) if f[1].endswith("two.c")]
+                    if at:
+                        times = getattr(m, "n", 1)
+                        seen[at[-1], m.bytes / times] += times
+            self.assertEqual(seen, {(lines[0], 1000.0): 300, (lines[1], 2000.0): 300}, name)
+
+    def test_every_call_has_its_own_file_while_code_comes_and_goes(self):
+        here = Path(self.tmp.name).resolve() / "writes"
+        here.mkdir()
+        (here / "all.py").write_text(WRITES)
+        got = subprocess.run([sys.executable, "-c", """if True:
+            import sys
+            from collections import Counter
+            from pathlib import Path
+            sys.path.insert(0, sys.argv[1])
+            import backends
+            backends.load("cpu")
+            from whole import explain, records
+            starter, library = explain.build()
+            logs = Path(sys.argv[2]) / "logs"
+            logs.mkdir()
+            explain.run([starter, "plain", str(logs.parent / "c"), sys.executable, sys.argv[3]], dict(explain.watching(logs), PERF_WHOLE_ADD=str(library)))
+            seen = Counter()
+            for p in records.folder(logs):
+                for rows in [*p.many.values(), *p.calls.values()]:
+                    for m in rows:
+                        n = getattr(m, "n", 1)
+                        if p.kinds.get(m.kind) == "write" and m.stack in p.stacks and p.stacks[m.stack][1] and "/x/part" in p.codes[p.stacks[m.stack][1][0][0]][0]:
+                            seen[Path(p.codes[p.stacks[m.stack][1][0][0]][0]).name, m.bytes / n] += n
+            print(sorted(seen.items()))
+            """, str(HERE.parents[1]), str(here), str(here / "all.py")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(got.stdout.strip(), str([((f"part{k}.py", 1000.0 + k), 300) for k in range(8)]), got.stderr[-600:])
+
     def test_python_code_in_the_place_of_freed_code_keeps_its_own_name(self):
         here = Path(self.tmp.name).resolve() / "parts"
         here.mkdir()
@@ -148,6 +296,23 @@ class Whole(unittest.TestCase):
         f.write_text("function rest(ms) {\n  return new Promise(r =>\n    setTimeout(r, ms));\n}\n(async () => {\n  await rest(200);\n})();\n")
         o = max(self.why("node", f)["operations"], key=lambda o: o["blocking"] or 0)
         self.assertEqual((o["cause"], Path(o["file"] or "").name, o["line"]), ("waiting", "wait.js", 3))
+
+    def test_a_thread_that_only_looks_whether_to_stop_holds_nobody_up(self):
+        """The program computes, and then waits for a helper that wakes up every 10 ms to see whether it is to stop. The path must not follow the helper's naps back to the start."""
+        c, exe = Path(self.tmp.name) / "idle.c", Path(self.tmp.name) / "idle"
+        c.write_text(IDLE_C)
+        subprocess.run(["/usr/bin/clang", "-g", "-O1", str(c), "-o", str(exe)], check=True)
+        subprocess.run([exe, "ticks"], check=True)                          # macOS looks at a new program for a while when it first starts
+        for how in ("signal", "sleep"):
+            r = self.why(exe, how, options={"once": True})
+            shares = {x["id"]: x["share"] for x in r["causes"]}
+            self.assertGreater(shares["compute"], 10 * shares.get("waiting", 0), how)     # a busy Mac adds waits for a core to both, which is another cause
+            self.assertGreater(shares["compute"] * r["metric"]["value"], 0.35, how)       # seconds: the program computes for 0.5
+        shares = {x["id"]: x["share"] for x in self.why(exe, "ticks", options={"once": True})["causes"]}        # here the naps do set the time: main is done long before
+        self.assertGreater(shares["waiting"], 5 * shares["compute"])
+        r = self.why(exe, "woken", options={"once": True})                  # the main thread sleeps, works and wakes a helper that naps: the time is the main thread's sleep
+        top = max(r["operations"], key=lambda o: o["blocking"] or 0)
+        self.assertEqual((top["name"], top["line"]), ("a timer: sleep", 1 + next(i for i, l in enumerate(IDLE_C.splitlines()) if "an event loop with nothing" in l)))
 
     @unittest.skipUnless(shutil.which("go"), "needs Go")
     def test_a_wait_in_go_has_the_line_that_asked(self):

@@ -35,8 +35,14 @@ CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 
 # chips filled in from what others published, each with the pages (part of the address) that are about another chip with the same core
 PUBLISHED = {
-    "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",), "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove", "355308-051"),
-    "granite-rapids": ("MeteorLake", "intels-redwood-cove", "strix-point", "lion-cove", "wiki/Lion_Cove", "355308-051")}
+    "zen3": (), "zen4": (), "zen5": ("strix-point",), "neoverse-v2": ("graviton-4",),
+    "neoverse-n1": (), "neoverse-n2": ("a710-winning", "correction-for-a710"), "neoverse-v1": ("graviton",),
+    "sapphire-rapids": ("popping-the-hood-on-golden-cove", "wiki/Golden_Cove", "355308-051", "intel-golden-cove", "AlderLake", "jia.je/cpu"),
+    "granite-rapids": ("MeteorLake", "intels-redwood-cove", "strix-point", "lion-cove", "wiki/Lion_Cove", "355308-051", "X86SchedSapphireRapids")}
+# the same for cores that core.py has no timing table for
+WITHOUT_A_TABLE = {"neoverse-v3": (), "golden-cove": (), "lion-cove": (), "skymont": (), "cortex-x925": ("inside-nvidia-gb10",)}
+# the same for chips that LLVM has no model of, so that the simulator can't name them
+NO_MODEL = {"apple_m1": ("core-to-core-latency",), "apple_m2": ("Vol8%20Updates", "Jonathan_Zhou"), "apple_m4": ("2606.27098",)}
 
 
 class Facts(unittest.TestCase):
@@ -115,6 +121,9 @@ class Facts(unittest.TestCase):
         self.assertEqual((len(got["memory"]), "size" in got["memory"][0], got["pipeline"]), (1, False, []))
         self.assertEqual([x["id"] for x in book.part(TOY, words="joined")["pipeline"]], ["fuse"])
 
+    def test_one_of_a_unit(self):
+        self.assertEqual([cli.amount({"value": 1, "unit_of": u}) for u in ("us", "ns", "cycles", "bytes a cycle", "ways")], ["1 us", "1 ns", "1 cycle", "1 bytes a cycle", "1 way"])
+
     def test_levels_and_parts_ready_to_show(self):
         got = {s["id"]: s for s in book.sections(TOY)}
         self.assertEqual(list(got), ["+memory", "+pipeline:big", "+pipeline:small", "+work:big"])
@@ -133,7 +142,7 @@ class Facts(unittest.TestCase):
         self.assertIn("    Latency: 1 cycle  (Toy Two, same core)  [documented]", out)
         self.assertFalse([x for x in out if "(Toy One)" in x])
         seen = 0
-        for id in PUBLISHED:
+        for id in {**PUBLISHED, **WITHOUT_A_TABLE, **NO_MODEL}:
             doc, out = book.find(id)[1], []
             cli.say_chip(doc, out)
             for f in (f for s in book.sections(doc) for r in s["rows"] for f in r["facts"] if book.elsewhere(f, doc["name"])):
@@ -154,7 +163,7 @@ class Facts(unittest.TestCase):
                 yield at, x
             for k, v in x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, list) else ():
                 yield from values(v, f"{at} {v['id'] if isinstance(v, dict) and 'id' in v else k}")
-        for id, pages in PUBLISHED.items():
+        for id, pages in {**PUBLISHED, **WITHOUT_A_TABLE, **NO_MODEL}.items():
             doc = book.find(id)[1]
             for at, v in values({k: doc[k] for k in ("memory", "pipeline", "work")}, id):
                 with self.subTest(at):
@@ -174,8 +183,11 @@ class Facts(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_the_page_has_the_same_rule_for_another_chip(self):
-        rule = next(x for x in (ROOT / "cpu/web/shell.js").read_text().splitlines() if "const elsewhere = " in x)
-        cases = [({}, "Toy One"), ({"on": "Toy One"}, "Toy One"), ({"on": "the toy one, warm"}, "Toy One"), ({"on": "Toy Two, same core"}, "Toy One"), ({"on": None}, "Toy One")]
+        rule = "\n".join(x for x in (ROOT / "cpu/web/shell.js").read_text().splitlines() if "const elsewhere = " in x or "const isChip = " in x)
+        cases = [({}, "Toy One"), ({"on": "Toy One"}, "Toy One"), ({"on": "the toy one, warm"}, "Toy One"), ({"on": "Toy Two, same core"}, "Toy One"), ({"on": None}, "Toy One"),
+                 ({"on": "Toy One Pro"}, "Toy One"), ({"on": "Toy One 80GB"}, "Toy One"), ({"on": "Toy One4"}, "Toy One"), ({"on": "MyToy One"}, "Toy One"),
+                 ({"on": "Toy One in this Mac"}, "Toy One"), ({"on": "Toy One (warm)"}, "Toy One")]
+        self.assertEqual([bool(book.elsewhere(f, n)) for f, n in cases], [False, False, False, True, False, True, True, True, True, False, False])
         r = subprocess.run(["node", "-e", rule + f"console.log(JSON.stringify({json.dumps(cases)}.map(([f, n]) => [elsewhere(f, n), elsewhere(f, n, true)])))"], capture_output=True, text=True)
         self.assertEqual(json.loads(r.stdout), [[book.elsewhere(f, n), book.elsewhere(f, n, True)] for f, n in cases], r.stderr)
 

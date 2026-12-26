@@ -25,7 +25,7 @@ a.btn { text-decoration: none; }
 .unit > p { color: var(--muted); max-width: 74ch; margin-top: 2px; }
 .unit table.t { margin: 8px -8px 0; width: calc(100% + 16px); table-layout: fixed; }
 .unit table.t :is(td, th) { padding: 5px 8px; text-align: left; vertical-align: top; white-space: normal; position: static; font-weight: 400; overflow-wrap: anywhere; }
-.unit th:nth-child(1) { width: 38%; } .unit th:nth-child(2) { width: 24%; } .unit th:nth-child(3) { width: 14%; }
+.unit th:nth-child(1) { width: 38%; } .unit th:nth-child(2) { width: 24%; } .unit th:nth-child(3) { width: 108px; }
 .unit td b { font-weight: 600; }
 .unit td small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.4; margin-top: 1px; }
 .unit td details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
@@ -94,3 +94,15 @@ a.btn { text-decoration: none; }
   .unit .more > td { padding-left: 8px; } .unit .more th:nth-child(1) { width: 30%; }
 }
 @media (max-width: 1000px) { #main.asks { grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 40%); } #main.asks #ask { grid-column: 1 / -1; border-top: 1px solid var(--border); border-left: 0; } }
+/* a phone: the parts stand above the facts, and a fact's kind and source below it, over the whole width */
+@media (max-width: 640px) {
+  #main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 24%) minmax(0, 1fr); }
+  #main.list { grid-template-rows: minmax(0, 1fr); }
+  #main.asks { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 20%) minmax(0, 1fr) minmax(0, 34%); }
+  #main > .pane + .pane { border-left: 0; border-top: 1px solid var(--border); }
+  #tree button { padding-block: 6px; }
+  .unit table.t:not(.wide), .unit table.t:not(.wide) > tbody { display: block; } .unit table.t:not(.wide) > thead { display: none; }
+  .unit table.t:not(.wide) > tbody > tr { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); border-top: 1px solid var(--border); padding: 4px 0; }
+  .unit table.t:not(.wide) > tbody > tr > td { border: 0; padding: 3px 8px; }
+  .unit table.t:not(.wide) > tbody > tr > td:nth-child(n + 3) { grid-column: 1 / -1; font-size: 12px; }
+}

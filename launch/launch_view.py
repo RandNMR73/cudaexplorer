@@ -95,6 +95,7 @@ CHECKED = {
     "slots": COMPARED}
 
 
+CARD = "L4"             # cache sizes, warps an SM and the scheduler are this card's: another card's launch would be explained with the wrong numbers
 ME = "python3 " + shlex.quote(str(ROOT / "explorer.py"))
 MAKE = f"Such a file comes from this command, which costs 2 to 4 cents and asks first: {ME} launch take KERNEL.cu -o FILE"
 
@@ -110,8 +111,8 @@ def sound(run, name="This file") -> dict:
             "registers": {}, "control": {}, "source": None, "made": False}
     run = Launch({**base, **run})
     run["registers"] = {"used": None, "live_peak": None, "shared_bytes": 0, **(run["registers"] or {})}
-    if not str(run["gpu"]).isalnum() or not (ROOT / "chips" / f"{str(run['gpu']).lower()}.json").is_file():
-        raise Refused(f"{name} is from a card this can't read: {str(run['gpu'])[:40]}. Only the L4's facts are here.")
+    if run["gpu"] != CARD:
+        raise Refused(f"{name} is from a card this can't read: {str(run['gpu'])[:40]}. These views are worked out for the {CARD} only.")
     return run
 
 
