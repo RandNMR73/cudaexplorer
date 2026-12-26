@@ -1,0 +1,2214 @@
+{
+ "id": "neoverse-v1",
+ "name": "Neoverse V1",
+ "maker": "Arm",
+ "kind": "cpu",
+ "page": "/cpu/",
+ "about": "The core in Amazon's Graviton 3, from 2021: the server sister of Cortex-X1. Nothing here was measured on this Mac: each number says who published it. SVE vectors are 256 bits here, twice the older ones, so the same four pipes take two long ones or four short ones a cycle.",
+ "isa": "arm64",
+ "units": [
+  {
+   "id": "core",
+   "name": "Core",
+   "parent": null,
+   "count": null,
+   "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": null,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": null,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": null,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": null,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": null,
+   "about": "What it costs when several cores share a line, a cache or the power."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Clock of a machine that was tested",
+   "value": 2.6,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+   "on": "Graviton 3",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 64,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://github.com/nviennot/core-to-core-latency/blob/main/README.md",
+   "on": "Graviton 3",
+   "note": "By Nicolas Viennot."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "5 nm",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+   "on": "Graviton 3",
+   "note": "By Chips and Cheese. TSMC's."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 256,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "For SVE. The older vectors are 128 bits."
+  },
+  {
+   "unit": "core",
+   "name": "Size of a core",
+   "value": 2.52,
+   "unit_of": "mm2",
+   "kind": "documented",
+   "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+   "note": "On a 7 nm process, with 1 MB of second cache. Arm's own figure."
+  },
+  {
+   "unit": "core",
+   "name": "Power of a core",
+   "value": 1.2,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+   "note": "At 2.8 GHz, running a whole-number benchmark. Arm's own figure."
+  },
+  {
+   "unit": "core",
+   "name": "256-bit SVE instructions a cycle",
+   "value": 2,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+   "note": "By LLVM's authors. Units 0 and 1 take them, each with its neighbour."
+  },
+  {
+   "unit": "core",
+   "name": "128-bit vector instructions a cycle, measured",
+   "value": 2.5,
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+   "on": "Graviton 3",
+   "note": "By Chips and Cheese. Of 4: they guess that too few registers can be read in a cycle."
+  },
+  {
+   "unit": "front",
+   "name": "Branches the direction predictor tells apart by",
+   "value": 192,
+   "unit_of": "bits of history",
+   "kind": "documented",
+   "source": "https://jia.je/cpu/cbp.html",
+   "note": "By Jiajie Chen. Three for each taken jump, so the last 64."
+  },
+  {
+   "unit": "front",
+   "name": "Direction predictor, main tables",
+   "value": 8,
+   "unit_of": "tables",
+   "kind": "documented",
+   "source": "https://jia.je/cpu/cbp.html",
+   "note": "By Jiajie Chen. Of 1,024 entries each, 16 bits an entry. A table of 1,024 without history stands beside them."
+  },
+  {
+   "unit": "front",
+   "name": "Longest pattern it learned with 512 branches",
+   "value": 16,
+   "unit_of": "steps",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+   "on": "Graviton 3",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "front",
+   "name": "Indirect jump targets it can tell apart",
+   "value": null,
+   "unit_of": "targets",
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+   "note": "Neither they nor Arm's manual say."
+  },
+  {
+   "unit": "ls",
+   "name": "Which loads can read a waiting store",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "The manual doesn't say. Arm's optimization guide for this core couldn't be opened."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back by a load, at best",
+   "value": 4,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+   "note": "Arm says that it takes no longer than a hit in the first cache."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "Not in the manual either."
+  },
+  {
+   "unit": "pre",
+   "name": "What the prefetchers follow",
+   "value": "strides, patterns within a region, the best offset and repeats",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+   "note": "Several engines, trained on what the first and second caches are asked for."
+  },
+  {
+   "unit": "pre",
+   "name": "Where loads' prefetches go",
+   "value": "first and second cache",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "By virtual address, so it can cross into the next page."
+  },
+  {
+   "unit": "pre",
+   "name": "Where stores' prefetches go",
+   "value": "second cache only",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "By physical address."
+  },
+  {
+   "unit": "pre",
+   "name": "Next page-table entry",
+   "value": "fetched ahead",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "When the tables of neighbouring pages are walked."
+  },
+  {
+   "unit": "pre",
+   "name": "Turning them off",
+   "value": "a register the operating system sets",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "CPUECTLR_EL1. A program can't."
+  },
+  {
+   "unit": "slow",
+   "name": "Large memset or copy",
+   "value": "stops filling the first cache",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "After several whole lines written in a row, writes that miss go straight on to the second or third cache. Reading them back then misses."
+  },
+  {
+   "unit": "slow",
+   "name": "Code beyond the op cache",
+   "value": 4,
+   "unit_of": "instructions a cycle",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+   "on": "Graviton 3",
+   "note": "By Chips and Cheese. From the op cache 6 come."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "The manual doesn't speak of it."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "The manual gives no extra cost."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+   "note": "They tested at one clock and don't say whether SVE lowers it."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two cores",
+   "value": 46,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://github.com/nviennot/core-to-core-latency/blob/main/README.md",
+   "on": "Graviton 3",
+   "note": "By Nicolas Viennot. Compare-and-swap, the middle of all pairs. Chips and Cheese found 48 on average and less than 59 for every pair."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic on a line in the first cache",
+   "value": "done there",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "When no other core has the line."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic on a line it doesn't own",
+   "value": "sent out to be done where the line is",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+   "note": "In the shared cache or the mesh. Fetching the line first with PRFM PSTL1KEEP keeps it here."
+  }
+ ],
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Code, one for each core. It keeps instructions partly decoded.",
+   "holds": "instructions",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "replacement": {
+    "value": "pseudo-LRU",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "bandwidth": {
+    "value": 20,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Five instructions, as many as the decoders take. Chips and Cheese saw 4."
+   },
+   "misses_in_flight": {
+    "value": 12,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Arm calls it the fill buffer."
+   }
+  },
+  {
+   "id": "itlb",
+   "name": "First instruction TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where pages of code are.",
+   "holds": "instructions",
+   "size": {
+    "value": 48,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "It holds pages of up to 2 MB too."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   }
+  },
+  {
+   "id": "dtlb",
+   "name": "First data TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where the pages used last are.",
+   "size": {
+    "value": 40,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "It holds pages of up to 512 MB too."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "Part of a load's 4."
+   }
+  },
+  {
+   "id": "tlb2",
+   "name": "Second TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind them, for code and data.",
+   "size": {
+    "value": 2048,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "It holds pages of up to 1 GB too."
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "The manual gives a time only for the first ones."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Data, one for each core.",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "ways": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "replacement": {
+    "value": "pseudo-LRU",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "allocate": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "Until it sees large blocks being written: then writes that miss pass by."
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "on": "Graviton 3"
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "Read: two paths of 32 bytes for SVE. With the older vectors three of 16, so 48. 32 written."
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "lines",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "Arm's manual gives only the second cache's."
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "l3",
+   "about": "Code and data, one for each core.",
+   "size": {
+    "value": 1,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "512 KB or 1 MB, as the chip's maker chooses."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "banks": {
+    "value": 4,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "inclusive": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "Of data. Of code when the chip keeps code right by hardware."
+   },
+   "replacement": {
+    "value": "dynamic biased",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a"
+   },
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "With 1 MB."
+   },
+   "bandwidth": {
+    "value": 128,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Read or written: 64 every other cycle from each of four banks."
+   },
+   "misses_in_flight": {
+    "value": 92,
+    "unit": "requests",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "To the rest of the chip. 68, 76, 84 or 92, as it is built."
+   }
+  },
+  {
+   "id": "l3",
+   "name": "Shared cache",
+   "kind": "cache",
+   "next": "ram",
+   "about": "On the mesh, one for all cores.",
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "note": "Each maker chooses its own. They don't give Graviton 3's."
+   },
+   "latency": {
+    "value": null,
+    "unit": "ns",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "note": "Only in a picture: much shorter than on Ampere Altra, and about the same as Ice Lake's."
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "kind": "main",
+   "next": null,
+   "about": "DDR5 on Graviton 3. Its speed belongs to the machine and not to the core.",
+   "latency": {
+    "value": 120,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2024/07/22/arms-neoverse-v2-in-awss-graviton-4/",
+    "by": "Chips and Cheese",
+    "on": "Graviton 3"
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "guess",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "stage": "front",
+   "about": "Says which way a branch will go before it is worked out, and runs ahead of fetch.",
+   "takes": [
+    "jump"
+   ],
+   "width": {
+    "value": 2,
+    "unit": "taken jumps a cycle",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Chips and Cheese saw it too."
+   },
+   "latency": {
+    "value": 11,
+    "unit": "cycles lost by a wrong guess",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "btb1",
+   "name": "Small branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Jumps in it cost no lost cycle.",
+   "size": {
+    "value": 96,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2026/06/13/arm-neoverse-v3/index.md",
+    "by": "Jiajie Chen",
+    "note": "Chen quotes Arm's own talk about the next core."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "note": "Lost by a jump found here.",
+    "on": "Graviton 3"
+   }
+  },
+  {
+   "id": "btb2",
+   "name": "Main branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "A larger and slower one behind it.",
+   "size": {
+    "value": 8192,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2026/06/13/arm-neoverse-v3/index.md",
+    "by": "Jiajie Chen",
+    "note": "Given as 8K. Chips and Cheese saw it as 4K without a lost cycle and up to 10K with one or two."
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "note": "1 to 2, with 10,000 branches in play.",
+    "on": "Graviton 3"
+   }
+  },
+  {
+   "id": "returns",
+   "name": "Return stack",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where each call came from.",
+   "size": {
+    "value": null,
+    "unit": "calls",
+    "kind": "unknown",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "Arm's manual says that there is one and not how deep it is."
+   }
+  },
+  {
+   "id": "mops",
+   "name": "Op cache",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "rename"
+   ],
+   "about": "Keeps instructions that are already decoded.",
+   "size": {
+    "value": 3072,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+    "note": "Given as 3K. 4 ways, spread so that they clash less."
+   },
+   "width": {
+    "value": 8,
+    "unit": "ops a cycle",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Chips and Cheese got 6 instructions a cycle out of it, and 12 when they were pairs of NOPs."
+   }
+  },
+  {
+   "id": "fetch",
+   "name": "Fetch queue",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "decode"
+   ],
+   "about": "Instructions that were fetched and wait to be decoded.",
+   "size": {
+    "value": 16,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   }
+  },
+  {
+   "id": "decode",
+   "name": "Decoders",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "rename"
+   ],
+   "about": "Turn instructions into ops when the op cache doesn't have them.",
+   "width": {
+    "value": 5,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "others": [
+     {
+      "value": 4,
+      "unit": "instructions a cycle",
+      "kind": "documented",
+      "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+      "by": "Chips and Cheese",
+      "note": "The most they saw.",
+      "on": "Graviton 3"
+     }
+    ]
+   },
+   "note": "Not a limit for a loop that fits the op cache, so the model leaves it out."
+  },
+  {
+   "id": "line",
+   "name": "Decode queue",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "rename"
+   ],
+   "about": "Decoded instructions that wait to be renamed.",
+   "size": {
+    "value": 16,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   }
+  },
+  {
+   "id": "rename",
+   "name": "Rename and dispatch",
+   "kind_of": "width",
+   "stage": "middle",
+   "next": [
+    "rob"
+   ],
+   "about": "Gives each op its place and its registers.",
+   "width": {
+    "value": 8,
+    "unit": "ops a cycle",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "others": [
+     {
+      "value": 6,
+      "unit": "ops a cycle",
+      "kind": "documented",
+      "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+      "by": "Chips and Cheese",
+      "note": "What they could keep up.",
+      "on": "Graviton 3"
+     }
+    ]
+   }
+  },
+  {
+   "id": "moves",
+   "name": "Moves removed",
+   "kind_of": "rule",
+   "stage": "middle",
+   "about": "Some moves and zeros need no unit.",
+   "takes": [
+    "zero"
+   ],
+   "width": {
+    "value": 5.71,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "note": "mov x0, #0, as they measured.",
+    "on": "Graviton 3"
+   },
+   "cases": [
+    {
+     "text": "mov x0, #0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+     "note": "By Chips and Cheese."
+    },
+    {
+     "text": "mov x0, x1",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+     "note": "By Chips and Cheese. 3.81 a cycle, as many as there are units, and 1.36 when each needs the last."
+    },
+    {
+     "text": "eor x0, x0, x0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+     "note": "By Chips and Cheese. One a cycle, as a chain."
+    },
+    {
+     "text": "sub x0, x0, x0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+     "note": "By Chips and Cheese."
+    }
+   ]
+  },
+  {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "compare + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+     "note": "By Chips and Cheese."
+    },
+    {
+     "text": "nop + nop",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+     "note": "By Chips and Cheese. So a test that counts NOPs sees twice of everything."
+    },
+    {
+     "text": "cmp + csel",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+     "note": "Arm lists it as new in the next core."
+    },
+    {
+     "text": "aese + aesmc",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
+     "note": "The manual doesn't speak of pairs."
+    }
+   ]
+  },
+  {
+   "id": "rob",
+   "name": "Reorder buffer",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "retire"
+   ],
+   "about": "Holds every op until all before it are done.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 256,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "others": [
+     {
+      "value": 512,
+      "unit": "ops",
+      "kind": "documented",
+      "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+      "by": "Chips and Cheese",
+      "note": "What they think more likely, from a mix of whole-number and floating-point work.",
+      "on": "Graviton 3"
+     }
+    ]
+   }
+  },
+  {
+   "id": "regs_int",
+   "name": "Whole-number registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
+   ],
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "adds",
+    "mul",
+    "mulh",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "note": "Only in a picture. They say that it suits a reorder buffer of 256."
+   }
+  },
+  {
+   "id": "regs_fp",
+   "name": "Vector registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_fp0",
+    "wait_fp1"
+   ],
+   "about": "The same for vectors and floating point.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "vload",
+    "crypto",
+    "gather"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "fp",
+   "size": {
+    "value": 125,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "note": "Of 256 bits. Two results of single numbers can share one, two of 128 bits can't.",
+    "on": "Graviton 3"
+   }
+  },
+  {
+   "id": "wait_int0",
+   "name": "Whole-number scheduler 0",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "s0",
+    "b0"
+   ],
+   "about": "Where work for these units waits.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   }
+  },
+  {
+   "id": "wait_int1",
+   "name": "Whole-number scheduler 1",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "s1",
+    "b1"
+   ],
+   "about": "Where work for these units waits.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   }
+  },
+  {
+   "id": "wait_int2",
+   "name": "Whole-number scheduler 2",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "m0"
+   ],
+   "about": "Where work for this unit waits.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "div"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   }
+  },
+  {
+   "id": "wait_int3",
+   "name": "Whole-number scheduler 3",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "m1"
+   ],
+   "about": "Where work for this unit waits.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   }
+  },
+  {
+   "id": "wait_fp0",
+   "name": "Vector scheduler 0",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "v0",
+    "v1"
+   ],
+   "about": "Where vector work for units 0 and 1 waits.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Chips and Cheese count 54 for both together, perhaps with a queue before them."
+   }
+  },
+  {
+   "id": "wait_fp1",
+   "name": "Vector scheduler 1",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "v2",
+    "v3"
+   ],
+   "about": "Where vector work for units 2 and 3 waits.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   }
+  },
+  {
+   "id": "wait_mem",
+   "name": "Load and store schedulers",
+   "kind_of": "table",
+   "stage": "back",
+   "next": [
+    "l01",
+    "l2"
+   ],
+   "about": "Where loads and stores wait: one for each of the three units.",
+   "size": {
+    "value": 54,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "note": "For all together, and they aren't sure. 28 for stores.",
+    "on": "Graviton 3"
+   }
+  },
+  {
+   "id": "loads",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "l01",
+    "l2"
+   ],
+   "about": "Loads until they are final.",
+   "takes": [
+    "load",
+    "vload",
+    "gather"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": null,
+    "unit": "loads",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "note": "They call it large and show it only in a picture."
+   }
+  },
+  {
+   "id": "stores",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "l01"
+   ],
+   "about": "Stores until they reach the cache.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "written"
+   ],
+   "size": {
+    "value": null,
+    "unit": "stores",
+    "kind": "unknown",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "note": "Only in a picture."
+   }
+  },
+  {
+   "id": "b0",
+   "name": "Branch unit 0",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Branches, taken or not.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "b1",
+   "name": "Branch unit 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "The same.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "s0",
+   "name": "Simple whole-number unit 0",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Work that takes one cycle.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "s1",
+   "name": "Simple whole-number unit 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "The same.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "m0",
+   "name": "Whole-number unit that divides",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "The same, and shifted adds, multiply, divide and moves to the vector side. Three of the four units can set flags.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "div"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "m1",
+   "name": "Whole-number unit that multiplies",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "The same without divide.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "v0",
+   "name": "Vector unit 0",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "128 bits; together with unit 1 one SVE instruction of 256. It divides and multiplies whole numbers.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "v1",
+   "name": "Vector unit 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "128 bits. It shifts.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "simd",
+    "simdshift",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "v2",
+   "name": "Vector unit 2",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "128 bits; together with unit 3 one SVE instruction of 256. It divides and multiplies whole numbers.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "v3",
+   "name": "Vector unit 3",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "128 bits. It shifts.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "simd",
+    "simdshift",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "l01",
+   "name": "Load and store units",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "A load, or where a store goes. An SVE load of 256 bits runs only here.",
+   "takes": [
+    "load",
+    "store",
+    "vload",
+    "vstore",
+    "gather"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Load unit",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Loads of up to 128 bits.",
+   "takes": [
+    "load",
+    "vload"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "retire",
+   "name": "Retire",
+   "kind_of": "width",
+   "stage": "end",
+   "about": "Makes results final, in program order.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": null,
+    "unit": "ops a cycle",
+    "kind": "unknown",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Arm gives 8 for the next core and doesn't say whether it is new."
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "name": "Add, logic",
+   "example": "add x0, x1, x2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "shift",
+   "name": "Shift",
+   "example": "lsl x0, x1, x2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "adds",
+   "name": "Add with a shift",
+   "example": "add x0, x1, x2, lsr #7",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "1, and four a cycle, when the shift is to the left by 4 or less."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "flags",
+   "name": "Compare",
+   "example": "cmp x0, x1",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "mul",
+   "name": "Multiply",
+   "example": "mul x0, x1, x2",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "With an add (MADD) one a cycle."
+   }
+  },
+  {
+   "id": "mulh",
+   "name": "Multiply, upper half",
+   "example": "umulh x0, x1, x2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "div",
+   "name": "Divide",
+   "example": "sdiv x0, x1, x2",
+   "latency": {
+    "value": 20,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "For 64 bits; the table keeps only the longest.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "Given as 5 cycles of the unit."
+   }
+  },
+  {
+   "id": "bits",
+   "name": "Count leading zeros",
+   "example": "clz x0, x1",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "branch",
+   "name": "Branch",
+   "example": "b.ne loop",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "jump",
+   "name": "Jump taken",
+   "example": "b loop",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "load",
+   "name": "Load",
+   "example": "ldr x0, [x1]",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "vload",
+   "name": "Load a vector",
+   "example": "ldr q0, [x1]",
+   "latency": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "2 with 256-bit SVE."
+   }
+  },
+  {
+   "id": "gather",
+   "name": "Gather 32-bit numbers",
+   "example": "ld1w z0.s, p0/z, [x0, z1.s, sxtw #2]",
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "Eight numbers."
+   }
+  },
+  {
+   "id": "store",
+   "name": "Store",
+   "example": "str x0, [x1]",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "vstore",
+   "name": "Store a vector",
+   "example": "str q0, [x1]",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "fp",
+   "name": "Multiply and add",
+   "example": "fmla v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "2 with 256-bit SVE.",
+    "others": [
+     {
+      "value": 2.5,
+      "unit": "a cycle",
+      "kind": "documented",
+      "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+      "by": "Chips and Cheese",
+      "note": "With single numbers, and mixed with adds.",
+      "on": "Graviton 3"
+     }
+    ]
+   },
+   "late": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "A chain through the number added runs at 2 cycles a step."
+   }
+  },
+  {
+   "id": "fmul",
+   "name": "Floating-point multiply",
+   "example": "fmul v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "2 with 256-bit SVE.",
+    "others": [
+     {
+      "value": 1.67,
+      "unit": "a cycle",
+      "kind": "documented",
+      "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+      "by": "Chips and Cheese",
+      "note": "1.44 with 256-bit SVE.",
+      "on": "Graviton 3"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fadd",
+   "name": "Floating-point add",
+   "example": "fadd v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "2 with 256-bit SVE.",
+    "others": [
+     {
+      "value": 2.5,
+      "unit": "a cycle",
+      "kind": "documented",
+      "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+      "by": "Chips and Cheese",
+      "note": "1.7 with 256-bit SVE.",
+      "on": "Graviton 3"
+     }
+    ]
+   }
+  },
+  {
+   "id": "fdiv",
+   "name": "Floating-point divide",
+   "example": "fdiv v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "15 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.29,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "Given as 7 cycles on either of two units."
+   }
+  },
+  {
+   "id": "fsqrt",
+   "name": "Square root",
+   "example": "fsqrt v0.4s, v1.4s",
+   "latency": {
+    "value": 10,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "16 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.29,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "Given as 7 cycles on either of two units."
+   }
+  },
+  {
+   "id": "simd",
+   "name": "Whole-number vectors",
+   "example": "add v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "2 with 256-bit SVE.",
+    "others": [
+     {
+      "value": 2.5,
+      "unit": "a cycle",
+      "kind": "documented",
+      "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+      "by": "Chips and Cheese",
+      "on": "Graviton 3"
+     }
+    ]
+   }
+  },
+  {
+   "id": "dot",
+   "name": "Dot product of bytes",
+   "example": "sdot v0.4s, v1.16b, v2.16b",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "2 with 256-bit SVE."
+   },
+   "late": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "A chain through the number added runs at 1 cycle a step."
+   }
+  },
+  {
+   "id": "simdmul",
+   "name": "Whole-number vector multiply",
+   "example": "mul v0.4s, v1.4s, v2.4s",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "1 with 256-bit SVE."
+   }
+  },
+  {
+   "id": "simdshift",
+   "name": "Vector shift",
+   "example": "shl v0.4s, v1.4s, #3",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "1 with 256-bit SVE."
+   }
+  },
+  {
+   "id": "crypto",
+   "name": "AES round",
+   "example": "aese v0.16b, v1.16b",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   }
+  },
+  {
+   "id": "while",
+   "name": "SVE loop count",
+   "example": "whilelo p0.s, x0, x1",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "Given as two ops on one unit."
+   }
+  },
+  {
+   "id": "zero",
+   "name": "Zero",
+   "example": "mov x0, #0",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV1.td",
+    "by": "LLVM's authors",
+    "note": "It needs no unit."
+   },
+   "rate": {
+    "value": 5.71,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "on": "Graviton 3"
+   }
+  }
+ ]
+}
