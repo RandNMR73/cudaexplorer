@@ -22,7 +22,7 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict, "memory": dict, "part": dict, "steps": list, "device_time": list, "series": list, "counters": list}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict, "memory": dict, "part": dict, "steps": list, "device_time": list, "series": list, "counters": list, "rest": str}
 UNTRIED = "This reader has only been tried on made-up files"  # how a caveat begins that stands right under the answer everywhere: its reader has never seen a real file
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
