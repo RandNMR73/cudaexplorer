@@ -650,7 +650,7 @@
    "unit_of": "cycles",
    "kind": "documented",
    "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
-   "note": "From Tenstorrent's own measurements, in tt-metal. One read, there and back; 226 when the tiles share a row or a column."
+   "note": "From Tenstorrent's own measurements, in tt-metal. One read over NoC 1, there and back; 226 when the tiles share a row or a column."
   },
   {
    "unit": "noc",
@@ -659,7 +659,7 @@
    "unit_of": "cycles",
    "kind": "documented",
    "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
-   "note": "From Tenstorrent's own measurements, in tt-metal. One write, until it is confirmed; 208 when the tiles share a row or a column."
+   "note": "From Tenstorrent's own measurements, in tt-metal. One write over NoC 0, until it is confirmed; 208 when the tiles share a row or a column."
   },
   {
    "unit": "noc",
@@ -668,7 +668,7 @@
    "unit_of": "bytes/cycle",
    "kind": "modelled",
    "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
-   "note": "Worked out from Tenstorrent's measurement: 256 writes take 6228 cycles. Writes of 1 KB reach 42 and writes of 8 KB 61."
+   "note": "Worked out from Tenstorrent's measurement: 256 writes over NoC 0 take 6228 cycles. Writes of 1 KB reach 42 and writes of 8 KB 61."
   },
   {
    "unit": "dram",
@@ -713,7 +713,7 @@
    "unit_of": "bytes/cycle",
    "kind": "modelled",
    "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
-   "note": "Worked out from Tenstorrent's measurement: 256 reads take 26034 cycles. Reads of 256 bytes, a slow case, reach 11."
+   "note": "Worked out from Tenstorrent's measurement: 256 reads over NoC 0 take 26034 cycles. Reads of 256 bytes, a slow case, reach 11."
   },
   {
    "unit": "dram",
