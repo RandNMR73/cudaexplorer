@@ -30,10 +30,10 @@ class Answer:
 class Solver:
     """Asks SBY about one design after another, in folders under `work`, until `budget` seconds are used up."""
 
-    def __init__(self, job, budget):
+    def __init__(self, job, budget, room="work"):
         self.job, self.ends, self.count = job, time.monotonic() + budget, 0
-        self.work = job.out / "work"
-        self.work.mkdir(exist_ok=True)
+        self.work = job.out / "work" / room if room != "work" else job.out / "work"
+        self.work.mkdir(parents=True, exist_ok=True)
         self.at = {n: job.tool(n) for n in ("yosys", "sby", "z3")}
         near = Path(self.at["yosys"]).with_name("yosys-smtbmc")
         self.at["smtbmc"] = str(near) if near.exists() else shutil.which("yosys-smtbmc")

@@ -1,6 +1,7 @@
 """Prove's answers on small designs whose right answer is known. Each planted bug must be found where it is, and what is right must be proven.
 
-    python3 chip/stages/prove/tests/test_prove.py            a few minutes; needs Yosys, SBY and Z3"""
+    python3 chip/stages/prove/tests/test_prove.py            a few minutes; needs Yosys, SBY and Z3
+    python3 chip/stages/prove/tests/test_prove.py Planted.test_versions     one of them. Each takes under a minute by itself, so where turns are short, run them one by one"""
 import json
 import os
 import random
@@ -11,15 +12,17 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 ROOT, PLANTED = HERE.parents[3], HERE / "planted"
 HOME = tempfile.mkdtemp(prefix="prove-test-")
 os.environ["KERNEL_EXPLORER_HOME"] = HOME                               # never the user's own state
 sys.path.insert(0, str(ROOT / "chip"))
-from chipsuite import stages                                            # noqa: E402
+from chipsuite import folder, stages, verilator                                            # noqa: E402
 
 PROVE = stages.find("prove")
 HAVE = all(stages.program(n) for n in ("yosys", "sby", "z3"))
@@ -34,8 +37,8 @@ def command(folder, *options):
     return [sys.executable, str(ROOT / "explorer.py"), "chip", "prove", str(folder), *options, "--json"]
 
 
-def ask(folder, *options):
-    got = subprocess.run(command(folder, *options), capture_output=True, text=True, cwd=ROOT)
+def ask(design, *options):
+    got = subprocess.run(command(design, *options), capture_output=True, text=True, cwd=ROOT)
     return json.loads(got.stdout)
 
 
@@ -57,7 +60,7 @@ class Made:
 
     def answers(self, got):
         self.assertIn("data", got, got)
-        return {p["title"]: (p["answer"], p["cycle"]) for p in got["data"]["properties"]}
+        return {p["title"] + (f" in {p['where']}" if p["where"] else ""): (p["answer"], p["cycle"]) for p in got["data"]["properties"]}
 
 
 @unittest.skipUnless(HAVE, "Needs Yosys, SBY and Z3.")
@@ -275,6 +278,195 @@ endmodule"""
             for n, (answer, cycle) in self.answers(ask(d, "cycles=70", f"rules=always({rule[0]})")).items():
                 right = first.get(n if n in checks else "rule")
                 self.assertEqual((answer, cycle), ("proven", None) if right is None else ("fails", right), f"{n} in {d / 'd.sv'}")
+
+
+@unittest.skipUnless(HAVE and shutil.which("verilator", path="/opt/homebrew/bin:/usr/local/bin:" + os.environ.get("PATH", "")), "Needs Yosys, SBY, Z3 and Verilator.")
+class ByWayOfVerilator(unittest.TestCase, Made):
+    """Designs that Yosys's own reader refuses, here for an import in a module's header."""
+    PACKAGES = PLANTED / "packages"
+
+    def changed(self, was, now, file="chip.sv"):
+        d = Path(tempfile.mkdtemp(dir=HOME)) / "d"
+        shutil.copytree(self.PACKAGES, d)
+        text = (d / file).read_text()
+        self.assertEqual(text.count(was), 1)
+        (d / file).write_text(text.replace(was, now))
+        return d
+
+    def line(self, words, file="chip.sv"):
+        return next(n for n, t in enumerate((self.PACKAGES / file).read_text().splitlines(), 1) if words in t)
+
+    def test_what_holds(self):
+        got = ask(self.PACKAGES)
+        have = self.answers(got)
+        self.assertEqual({k for k, v in have.items() if v[0] != "proven"}, {"finishes"})
+        self.assertEqual(have["finishes"][0], "reached")
+        self.assertEqual(len([k for k in have if re.fullmatch(r"in_step, turn \d of 4 in u_many", k)]), 4)        # each unit of each of the two sizes
+        self.assertEqual(len([k for k in have if re.fullmatch(r"in_step, turn \d of 3 in u_few", k)]), 3)
+        self.assertIn("Verilator read", " ".join(got["caveats"]))
+        self.assertIn("chip.sv:4", " ".join(got["caveats"]))
+        self.assertIn("plain.v", [o["file"] for o in got["outputs"]])
+
+    def test_what_is_lost_is_told(self):
+        got = ask(self.PACKAGES)
+        self.assertEqual(got["status"], "unknown")                      # two can't be checked, so it never passes
+        lost = {(Path(m["file"]).name, m["line"]) for m in got["messages"] if m.get("code") == "not checked" and m["level"] == "warning"}
+        self.assertEqual(lost, {("chip.sv", self.line("in_function:")), ("checks.svh", 1)})
+        never = [m["line"] for m in got["messages"] if m.get("code") == "not checked" and m["level"] == "info"]
+        self.assertEqual(never, [self.line("never_built:"), self.line("not_taken:")])
+
+    def test_a_unit_that_takes_from_the_wrong_neighbour(self):
+        got = ask(self.changed("i == 0 ? in : out[i-1]", "i == 0 ? in : i == 3 ? out[1] : out[i-1]"))
+        self.assertEqual({k: v for k, v in self.answers(got).items() if v[0] == "fails"}, {"in_step, turn 4 of 4 in u_many": ("fails", 5)})
+        m = got["messages"][0]
+        self.assertEqual((got["status"], Path(m["file"]).name, m["line"]), ("fail", "chip.sv", self.line("in_step:")))
+        self.assertTrue(got["views"][0]["href"].startswith("/rtl/#r="))
+
+    def test_macros_from_an_included_file(self):
+        first = (self.PACKAGES / "chip.sv").read_text().splitlines()[:2]
+        d = self.changed("\n".join(first), '`include "macros.svh"\n')
+        (d / "macros.svh").write_text("\n".join(first) + "\n")
+        have = self.answers(ask(d))
+        self.assertEqual((have["in_range"], have["idle_is_empty"], have["assert (small_enough(count))"]), (("proven", None),) * 3)
+
+    def test_a_count_too_far(self):
+        got = ask(self.changed("if (count == 4) state", "if (count == 5) state"))
+        self.assertEqual({(m["line"], m["cycle"]) for m in got["messages"] if m["level"] == "error"}, {(self.line("in_range,"), 7), (self.line("`NOW(small"), 7)})
+
+    def test_versions(self):
+        d = self.changed("i == 0 ? in : out[i-1]", "i == 0 ? in : i == 3 ? out[1] : out[i-1]")        # no output shows it
+        self.assertEqual(ask(self.PACKAGES, f"against={d}")["status"], "pass")
+        d = self.changed("if (!many_moving) state", "if (!few_moving) state")
+        self.assertEqual(ask(self.PACKAGES, f"against={d}")["status"], "fail")
+
+    def same(self, name):
+        one, two = (ask(PLANTED / name, f"reader={r}") for r in ("yosys", "verilator"))
+        self.assertEqual(self.answers(one), self.answers(two), name)
+        key = lambda g: sorted((m["level"], m["line"] or 0, m["code"], m.get("cycle", 0)) for m in g["messages"])        # noqa: E731
+        self.assertEqual(key(one), key(two), name)
+
+    def test_the_same_answers_as_yosys_for_forms(self):
+        self.same("forms")
+
+    def test_the_same_answers_as_yosys_for_late(self):
+        self.same("late")
+
+    def test_the_same_answers_as_yosys_for_clash(self):
+        self.same("clash")
+
+    def test_the_same_answers_as_yosys_for_the_wrong_fifo(self):
+        self.same("fifo_wrong")
+
+    def test_a_mistake_is_at_its_line(self):
+        got = ask(self.changed("assign busy = state != IDLE;", "assign busy = stat != IDLE;"))
+        self.assertEqual(got["status"], "unknown")
+        self.assertIn(self.line("assign busy"), [m["line"] for m in got["messages"] if m["level"] == "error"])
+        self.assertNotIn("proven", json.dumps(got["data"]["properties"]))
+
+    def test_a_net_that_was_never_declared(self):
+        got = ask(self.changed(".moving(few_moving));", ".moving(few_movin));"))
+        self.assertIn(self.line(".moving(few_moving));"), [m["line"] for m in got["messages"] if "implicitly declared" in m["text"]])
+        self.assertNotEqual(got["status"], "pass")
+
+    def test_without_verilator(self):
+        with mock.patch.object(verilator, "tool", lambda: types.SimpleNamespace(name="verilator", path=None)), mock.patch.dict(stages._tools, clear=True):
+            got = stages.run("prove", folder.Folder(self.PACKAGES))
+        self.assertEqual(got["status"], "unknown")
+        self.assertIn("brew install verilator", got["answer"])
+        self.assertIn(4, [m["line"] for m in got["messages"] if m["level"] == "error"])
+
+    def test_the_way_on_is_a_block_that_can_be_read(self):
+        """Abacus's top looks into another module by name, which can't become plain Verilog. Its chip can be read."""
+        abacus = ROOT / "perf" / "backends" / "rtl" / "designs" / "abacus"
+        got = ask(abacus, "block=abacus")
+        self.assertEqual((got["status"], got["data"]["readable"]), ("unknown", "chip"))
+        self.assertEqual(got["messages"][0]["help"]["value"], "chip")
+        got = ask(abacus)                                               # its chip.json names that block. Its counts are loaded from commands, so there is no range to suggest
+        self.assertNotIn("can't be read", got["answer"])
+        self.assertEqual((got["data"]["fitting"], got["data"]["broken"], [m["level"] for m in got["messages"]]), ([], [], ["info"]))
+        self.assertIn("Nothing in it suggests", got["answer"])
+        (d := Path(tempfile.mkdtemp(dir=HOME)) / "d", shutil.copytree(abacus, d))
+        file, text = d / Path(got["messages"][0]["file"]).name, got["data"]["example"]
+        self.assertIn("(posedge clk) disable iff (rst)", text)          # what it shows can be put there as it is
+        was = file.read_text().rstrip()
+        file.write_text(was[:was.rindex("endmodule")] + text + "\nendmodule\n")
+        self.assertEqual([x["title"] for x in ask(d, "cycles=3")["data"]["properties"]], ["my_rule"])
+
+    def in_abacus(self, fault):
+        text = "\n  kept: assert property (@(posedge clk) disable iff (rst) step |=> wave[0]);\n  crossed: assert property (@(posedge clk) disable iff (rst) moving == (wave != 0));\nendmodule"
+        d = Path(tempfile.mkdtemp(dir=HOME)) / "d"
+        shutil.copytree(ROOT / "perf" / "backends" / "rtl" / "designs" / "abacus", d)
+        grid = (d / "grid.sv").read_text().rstrip()
+        self.assertTrue(grid.endswith("endmodule"))
+        grid = grid[:-len("\nendmodule")] + text + "\n"
+        if fault:
+            self.assertEqual(grid.count("{wave[2*GRID-3:0], step}"), 1)
+            grid = grid.replace("{wave[2*GRID-3:0], step}", "{wave[2*GRID-3:0], step && !last}")
+        (d / "grid.sv").write_text(grid)
+        line = next(n for n, t in enumerate(grid.splitlines(), 1) if "kept:" in t)
+        got = ask(d, "block=grid")
+        want = {"kept": ("fails", 2), "crossed": ("proven", None)} if fault else {"kept": ("proven", None), "crossed": ("proven", None)}
+        self.assertEqual(self.answers(got), want, got["answer"])
+        self.assertEqual([(Path(m["file"]).name, m["line"]) for m in got["messages"] if m["level"] == "error"], [("grid.sv", line)] if fault else [])
+
+    def test_two_properties_that_hold_in_abacus(self):
+        self.in_abacus(False)
+
+    def test_a_planted_fault_in_abacus(self):
+        self.in_abacus(True)
+
+
+@unittest.skipUnless(HAVE, "Needs Yosys, SBY and Z3.")
+class Suggestions(unittest.TestCase, Made):
+    """What the stage offers by itself: only what the design seems to promise, and never told as a fault."""
+    COUNTER = "module d(input logic clk, rst, on, input logic [3:0] by, output logic [3:0] n);\n  always_ff @(posedge clk) if (rst) n <= 0; else if (on) n <= %s;\nendmodule\n"
+
+    def ways(self, got, part="fitting"):
+        return [w["rule"] for w in got["data"][part]]
+
+    def test_the_fifo_keeps_its_own(self):
+        got = ask(ROOT / "chip" / "designs" / "fifo")
+        into, out = "in_valid && in_ready", "out_valid && out_ready"
+        self.assertEqual(self.ways(got), ["assume handshake(in_valid, in_ready, in_data)", "guess handshake(out_valid, out_ready, out_data)", f"guess fifo({into}, {out}, 8, count)",
+                                          f"guess order({into}, in_data, {out}, out_data, 8)", "guess written(words, out_valid)", "guess range(count, 0, 8)"])
+        self.assertEqual(self.ways(got, "broken"), [])
+        self.assertLess(got["data"]["tried_seconds"], 30)
+
+    def test_a_fifo_with_a_fault(self):
+        """What breaks when it is tried isn't hidden: here it is the fault. The cycles are the same as when the rules are checked in the whole design."""
+        got = ask(PLANTED / "fifo_wrong", "cycles=8")
+        broken = {w["rule"]: w["cycle"] for w in got["data"]["broken"]}
+        self.assertEqual(broken["guess fifo(in_valid && in_ready, out_valid && out_ready, 4, count)"], 5)
+        self.assertEqual(broken["guess range(count, 0, 4)"], 6)
+        self.assertFalse(set(broken) & set(self.ways(got)))
+
+    def test_which_counters_get_a_range(self):
+        for becomes, want in (("n == 9 ? 0 : n + 1", ["guess range(n, 0, 9)"]), ("n < 9 ? n + 1 : n", ["guess range(n, 0, 9)"]), ("n >= 9 ? 0 : n + 1", ["guess range(n, 0, 9)"]), ("n == 0 ? 12 : n - 1", ["guess range(n, 0, 12)"]),
+                              ("n + 1", []), ("by", []), ("n == 9 ? by : n + 1", []), ("n == 9 ? 0 : n + by", []), ("by < 7 ? by : n", [])):
+            got = ask(self.design(self.COUNTER % becomes))
+            self.assertEqual((self.ways(got), self.ways(got, "broken")), (want, []), becomes)
+
+    def test_a_counter_that_goes_one_too_far(self):
+        d = self.design(self.COUNTER % "n > 9 ? 0 : n + 1")             # meant to go from 0 to 9
+        got = ask(d)
+        self.assertEqual(self.ways(got, "broken"), ["guess range(n, 0, 9)"])
+        self.assertIn("n = 10", got["data"]["broken"][0]["how"])
+        cycle = got["data"]["broken"][0]["cycle"]
+        got = ask(d, "rules=range(n, 0, 9)")                            # somebody means it: then it is a fault
+        self.assertEqual((got["status"], got["messages"][0]["level"], got["messages"][0]["cycle"]), ("fail", "error", cycle))
+        got = ask(d, "rules=guess range(n, 0, 9)")                      # nobody has said so
+        self.assertEqual((got["status"], [m["level"] for m in got["messages"]], got["messages"][0]["cycle"]), ("unknown", ["info"], cycle))
+        self.assertIn("guess", got["answer"])
+        self.assertTrue(got["views"])
+        got = ask(d, "rules=guess range(n, 0, 9); range(n, 0, 10)")     # one that holds doesn't make the other pass
+        self.assertEqual(got["status"], "unknown")
+        self.assertEqual(ask(d, "rules=guess range(n, 0, 10)")["status"], "pass")
+
+    def test_a_fault_beside_a_wrong_guess(self):
+        d = self.design((self.COUNTER % "n > 9 ? 0 : n + 1").replace("endmodule", "  low: assert property (@(posedge clk) disable iff (rst) n <= 5);\nendmodule"))
+        got = ask(d, "rules=guess range(n, 0, 9)")
+        self.assertEqual((got["status"], [m["level"] for m in got["messages"]]), ("fail", ["error", "info"]))
+        self.assertIn("1 of 1 fails: low", got["answer"])
 
 
 @unittest.skipUnless(HAVE, "Needs Yosys, SBY and Z3.")
