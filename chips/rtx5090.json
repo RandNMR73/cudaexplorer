@@ -1061,6 +1061,53 @@
    "source": "studio/kernelbox/docs/BENCH_POWER.md",
    "on": "RTX PRO 6000 Blackwell, the same GB202 chip",
    "note": "The authors of CUDA Explorer; 89 at rest. A server card with a limit of 600."
+  },
+  {
+   "unit": "sm",
+   "name": "A branch that splits a warp",
+   "value": "each side runs in turn",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide for all its GPUs. The lanes that took the other side wait, so the instructions of both sides add up. A test that depends only on the number of the warp splits none."
+  },
+  {
+   "unit": "lsu",
+   "name": "Pieces of memory a warp's load asks for",
+   "value": "4 of 32 bytes, up to 32",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide, for 4-byte words on every GPU since Pascal. 4 when the words lie side by side from a 32-byte line, 5 when they start off that line, 32 when each lies in a piece of its own."
+  },
+  {
+   "unit": "lsu",
+   "name": "Copy whose addresses start off a 32-byte line",
+   "value": "about 9/10 of the bandwidth",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "on": "Tesla V100",
+   "note": "NVIDIA's guide. 4/5 would follow from the 5 pieces instead of 4, but neighbouring warps find the shared piece in the cache."
+  },
+  {
+   "unit": "lsu",
+   "name": "Every second word of an array",
+   "value": "half of the bandwidth",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "on": "Tesla V100",
+   "note": "NVIDIA's guide. The words between are fetched and not used; a wider step wastes more, until each lane has its own piece."
+  },
+  {
+   "unit": "link",
+   "name": "Many small copies",
+   "value": "slower than one large one",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide. Each copy has a cost of its own, so packing scattered pieces into one buffer first can pay."
   }
  ],
  "memory": [
