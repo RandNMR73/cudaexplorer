@@ -1024,7 +1024,6 @@
    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
    "when": "before 2026-12-23",
    "on": "NVIDIA B200",
-   "level": "l2.latency",
    "note": "By the authors of CUDA Explorer. By SM and line."
   },
   {
