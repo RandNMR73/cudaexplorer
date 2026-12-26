@@ -12,8 +12,10 @@ window.KXCore = (() => {
   const STAGES = [["front", "Front end", "Which instructions come next, and what they are"], ["middle", "Middle", "A place, and registers of its own"], ["back", "Back end", "Waiting for data and a unit, and doing the work"], ["end", "End", "Leaving in order"]];
 
   /* ---------------- one value and how it is known */
-  const amount = (f, unit = true) => (f.value == null ? "not known" : `${f.weak ? "weak source: " : ""}${f.least ? "at least " : f.most ? "at most " : ""}${typeof f.value === "number" ? num(f.value, f.value % 1 ? 2 : 0) : f.value}${unit && f.unit ? " " + f.unit : ""}`);
-  const fact = (f, unit) => (f == null ? null : h("span", { class: "cv-f k-" + f.kind, title: `${up(f.kind)}${f.by ? " by " + f.by : ""}${Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 2)).join(" to ")}` : ""}. ${f.note || f.source}` }, amount(f, unit)));
+  const amount = (f, unit = true) => (f.value == null ? "not known" : `${f.weak ? "weak source: " : ""}${f.least ? "at least " : f.most ? "at most " : ""}${typeof f.value === "number" ? num(f.value, f.value % 1 ? 2 : 0) : f.value}${unit && f.unit ? " " + (f.value === 1 ? f.unit.replace(/^cycles\b/, "cycle") : f.unit) : ""}`);
+  let drawn = "";                                           // the chip drawn, so that a number about another one says so beside it
+  const other = (f, short) => { const on = KX.elsewhere(f, drawn, short); return on && h("span", { class: "muted" }, ` (${on})`); };
+  const fact = (f, unit) => (f == null ? null : h("span", { class: "cv-f k-" + f.kind, title: `${up(f.kind)}${f.by ? " by " + f.by : ""}${Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? `, ${f.spread.map((x) => num(x, 2)).join(" to ")}` : ""}. ${f.note || f.source}` }, amount(f, unit), other(f, true)));
 
   /* why a slot was lost: one colour for each kind of cause, a shade for each queue */
   function colour(cause, order) {
@@ -23,7 +25,7 @@ window.KXCore = (() => {
     if (cause.startsWith("front")) return "var(--warn)";
     return `color-mix(in srgb, var(--s2) ${[100, 68, 44, 28][Math.min(3, Math.max(0, order))]}%, var(--bg))`;
   }
-  const causeName = (c, names) => (c === "used" ? "Used" : c === "unexplained" ? "Unexplained" : c === "guess" ? "Wrong guesses" : c.startsWith("wait:") ? { result: "Waits for a result", unit: "Waits for a unit", pair: "Can't start together" }[c.slice(5)] : c === "front:jump" ? "After a jump" : c.startsWith("front") ? "Front end empty" : ((n) => n + (n.includes("registers") ? " all taken" : " full"))(names[c.slice(5)] || c.slice(5)));
+  const causeName = (c, names) => (c === "used" ? "Used" : c === "unexplained" ? "Unexplained" : c === "guess" ? "Wrong guesses" : c.startsWith("wait:") ? { result: "Waits for a result", unit: "Waits for a unit", pair: "Can't start together" }[c.slice(5)] : c === "front:jump" ? "After a jump" : c === "front:change" ? "A branch changed its way" : c.startsWith("front") ? "Front end empty" : ((n) => n + (n.includes("registers") ? " all taken" : " full"))(names[c.slice(5)] || c.slice(5)));
 
   /* ---------------- the core, stage by stage */
   function box(p, got, picked, open, inside) {
@@ -41,6 +43,7 @@ window.KXCore = (() => {
       p.kind_of === "unit" && inside && h("span", { class: "pc-takes" }, p.takes.map((t) => inside[t] || t).join(", ")));
   }
   function core(chip, which, got, picked, open) {
+    drawn = chip.name;
     const mine = chip.pipeline.filter((p) => (p.core ?? null) === which), at = new Map(mine.map((p) => [p.id, p])), work = Object.fromEntries(chip.work.filter((w) => (w.core ?? null) === which).map((w) => [w.id, w.name])), out = h("div", { class: "pc-core" });
     STAGES.forEach(([id, name, about], n) => {
       const parts = mine.filter((p) => p.stage === id);
@@ -65,7 +68,7 @@ window.KXCore = (() => {
   const NAMES = { size: "Holds", width: "A cycle", packs: "Instructions in one place", jumps: "Taken jumps among them", count: "How many", latency: "Cycles", rate: "Each starts a cycle", shared_by: "Shared by" };
   const source = (f) => (/^https?:/.test(f.source || "") ? h("a", { href: f.source, target: "_blank", rel: "noreferrer" }, f.by || new URL(f.source).host) : h("span", {}, f.source));
   function part(p, chip) {
-    const rows = Object.keys(NAMES).filter((k) => p[k] && typeof p[k] === "object").flatMap((k) => [p[k], ...(p[k].others || [])].map((f, i) => h("tr", {}, h("td", {}, i ? "" : NAMES[k]), h("td", { class: "l" }, h("b", {}, amount(f)), Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? h("span", { class: "muted" }, ` ${f.spread.map((x) => num(x, 2)).join(" to ")}`) : ""), h("td", { class: "l" }, kind(f.kind)), h("td", { class: "l" }, source(f), f.note ? h("span", { class: "muted" }, " " + f.note) : ""))));
+    const rows = Object.keys(NAMES).filter((k) => p[k] && typeof p[k] === "object").flatMap((k) => [p[k], ...(p[k].others || [])].map((f, i) => h("tr", {}, h("td", {}, i ? "" : NAMES[k]), h("td", { class: "l" }, h("b", {}, amount(f)), other(f), Array.isArray(f.spread) && f.spread[0] !== f.spread[1] ? h("span", { class: "muted" }, ` ${f.spread.map((x) => num(x, 2)).join(" to ")}`) : ""), h("td", { class: "l" }, kind(f.kind)), h("td", { class: "l" }, source(f), f.note ? h("span", { class: "muted" }, " " + f.note) : ""))));
     const cases = p.cases || [];
     const SAYS = { joined: "Goes as one", removed: "Needs no unit", kept: "Two, or a unit", unknown: "Not known" };
     return h("div", { class: "pc-part" }, h("p", { class: "dp-h" }, p.name, " ", h("span", { class: "muted" }, p.about)),
@@ -150,7 +153,7 @@ window.KXCore = (() => {
   function each(g, go) {
     const names = g.work;
     return h("div", {}, h("p", { class: "dp-h" }, "By instruction ", h("span", { class: "muted" }, "cycles, on average over the settled turns")), h("div", { class: "wrap" }, h("table", { class: "t dp-t" }, h("thead", {}, h("tr", {}, [["Line", 1], ["Instruction", 1], ["Kind of work", 1], ["Went to", 1], ["For a place"], ["For data"], ["For a unit"], ["In the core"], ["Slots lost behind it"]].map(([t, l]) => h("th", { class: l ? "l" : "" }, t)))), h("tbody", {}, g.rows.map((r) =>
-      h("tr", { "data-line": r.line || "", onclick: () => go(r) }, h("td", { class: "l" }, r.line || ""), h("td", { class: "code l" }, plain(r)), h("td", { class: "l" }, names[r.class] || up(r.class)), h("td", { class: "l" }, r.how === "joined" ? "Joined to the one before" : r.how === "removed" ? "No unit" : Object.entries(r.units).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([u, v]) => `${u} ${num(v * 100, 0)}%`).join(", ") + (Object.keys(r.units).length > 4 ? ", …" : "")),
+      h("tr", { "data-line": r.line || "", onclick: () => go(r) }, h("td", { class: "l" }, r.line || ""), h("td", { class: "code l" }, plain(r)), h("td", { class: "l" }, r.class ? names[r.class] || up(r.class) : "–"), h("td", { class: "l" }, r.how === "never ran" ? "Never ran" : (r.runs == null || r.runs === 1 ? "" : `${num(r.runs)} times a turn. `) + (r.how === "joined" ? "Joined to the one before" : r.how === "removed" ? "No unit" : Object.entries(r.units).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([u, v]) => `${u} ${num(v * 100, 0)}%`).join(", ") + (Object.keys(r.units).length > 4 ? ", …" : ""))),
         h("td", {}, num(r.wait_place, 1)), h("td", {}, num(r.wait_result, 1)), h("td", {}, num(r.wait_unit, 1)), h("td", {}, num(r.in_flight, 0)), h("td", {}, r.lost ? pct(r.lost) : "–")))))));
   }
   const least = (g) => { const top = Math.max(g.cycles, ...g.least.map((b) => b.cycles)); return h("div", {}, h("p", { class: "dp-h" }, "The least a turn could take ", h("span", { class: "muted" }, "by each limit alone, in cycles")), h("div", { class: "bars dp-bounds" }, g.least.slice(0, 6).flatMap((b, i) => [h("span", {}, up(b.text)), h("span", { class: "n" }, num(b.cycles)), h("div", { class: "bar" + (i ? " no" : ""), style: `width:${Math.max(1, (b.cycles / top) * 100)}%` })]))); };
@@ -194,7 +197,7 @@ window.KXCore = (() => {
       const seg = (label, all, value, set) => h("span", { class: "lw-seg", role: "group", "aria-label": label }, all.map(([v, t]) => h("button", { "aria-pressed": String(v === value), onclick: () => { set(v); keep(); app.draw(); } }, t)));
       const head = h("div", { class: "strip dp-top" }, ...tools(s), can && seg("What to show", [[true, "With this loop"], [false, "The core alone"]], T.with, (v) => { T.with = v; }),
         on && h("label", {}, "Turns", pick("Turns shown", [1, 2, 3, 6, 12].map((x) => [x, x]), T.turns, (v) => { T.turns = +v; })), on && h("label", { title: "The core settles after some turns. The first ones show how it gets there" }, "From turn", pick("First turn", [[0, "1"], [8, "9"], [64, "65"]], T.first, (v) => { T.first = +v; })),
-        on && h("label", { title: "Records one call here and uses the addresses it really touched, and how long since each line was last used" }, h("input", { type: "checkbox", checked: T.real, onchange: (e) => { T.real = e.target.checked; app.draw(); } }), "Real addresses"),
+        on && h("label", { title: "Records one call here and uses the addresses it really touched, how long since each line was last used, and the way each branch really went" }, h("input", { type: "checkbox", checked: T.real, onchange: (e) => { T.real = e.target.checked; app.draw(); } }), "Real places and branches"),
         on && h("label", { title: "What if: a branch of the loop is guessed wrong this often" }, "Wrong guess", pick("Wrong guesses", [[0, "Never"], [100, "1 in 100"], [20, "1 in 20"], [10, "1 in 10"], [2, "1 in 2"]], T.wrong, (v) => { T.wrong = +v; })),
         g && !g.unchecked && h("button", { class: "btn", disabled: T.measuring, title: "Runs the kernel here and divides its cycles by the turns this loop took", onclick: () => ask(s, w, true) }, T.measuring ? "Measuring…" : "Measure it too"));
       const body = [head], p = chip.pipeline.find((x) => x.id === T.part), c = g && g.check;
@@ -217,8 +220,16 @@ window.KXCore = (() => {
       return { body: body.filter(Boolean) };
     };
   }
+  /* A core on its own, for a chip whose programs core/model.py can't follow yet. */
+  const A = { chip: null, part: null, got: null, why: null };
+  function alone(app, id) {
+    if (A.chip !== id) { Object.assign(A, { chip: id, part: null, got: null, why: null }); call("pipeline", { chip: id }).then((got) => { if (A.chip === id) A.got = got; }, (e) => { if (A.chip === id) A.why = e.message; }).then(app.draw); }
+    if (!A.got) return h("p", { class: "note" }, A.why || "Loading the core…");
+    const open = (x) => { A.part = A.part === x ? null : x; app.draw(); if (A.part) document.querySelector(".pc-part")?.scrollIntoView({ block: "nearest" }); }, p = A.got.pipeline.find((x) => x.id === A.part);
+    return h("div", { class: "pc-alone" }, h("p", { class: "dp-h pc-top" }, `Inside ${A.got.name} `, h("span", { class: "muted" }, "choose a part for what is known of it, and how. The schedule above doesn't use these numbers")), key(), ...A.got.cores.map((c) => core(A.got, c.id, null, A.part, open)), p && part(p, A.got));
+  }
   const key = () => h("div", { class: "dp-key pc-key" }, [["measured", "Measured here"], ["modelled", "Fitted with the model"], ["documented", "Published by somebody"], ["unknown", "Not known"]].map(([k, t]) => h("span", { class: "cv-f k-" + k }, t)));
   /* The chips a program can be followed through part by part, and whether this Mac is one: [value, label] for a menu. */
   const choices = (chips) => chips.filter((c) => c.programs === "arm64").flatMap((c) => c.cores.map((k) => [`${c.id}:${k.id}`, c.cores.length > 1 ? `${c.name}, ${k.name.toLowerCase()}` : c.name]));
-  return { tab, core, part, choices };
+  return { tab, core, part, choices, alone };
 })();

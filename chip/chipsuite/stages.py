@@ -30,7 +30,8 @@ MUST = {"TITLE": str, "ORDER": int, "TOOL": str, "SHOWS": str}
 RUNS = {"PROVES": str, "PROVES_NOT": str}                               # needed too once the stage can run
 SOURCES = {"counted", "simulated", "proven", "estimated"}
 LEVELS = ("error", "warning", "info")
-MOST_SAID = 4_000_000
+MOST_SAID = 4_000_000                # what is kept of a tool's words
+MOST_WRITTEN = 200_000_000           # a tool that never stops talking would fill the disk: it is ended here
 
 
 @dataclass
@@ -231,7 +232,7 @@ class Job:
                         code = self.process.wait(0.2)
                         break
                     except subprocess.TimeoutExpired:
-                        if os.fstat(said.fileno()).st_size > 50 * MOST_SAID:            # a tool that never stops talking would fill the disk
+                        if os.fstat(said.fileno()).st_size > MOST_WRITTEN:
                             break
             finally:
                 self.end()

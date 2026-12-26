@@ -333,7 +333,7 @@ def run(source, target, compiler="clang", flags="-O3", lang="c", n=None, place=N
         got = {"kind": "simulated", "place": place, "label": r["label"], "target": target, "n": n, "calls": 1, "instructions": int(said["I"], 16), "instructions_per_element": int(said["I"], 16) / n,
                "vector_bytes": int(said["V"], 16), "output": {"n": n, "bytes": result}, "notes": [r["note"]] if r.get("note") else [], **checked(source, p, flags, lang, n, result)}
         if p.get("call"):
-            got.update(function=p["function"], says=anyfn.sized(p, n)["says"])
+            got.update(function=p["function"], says=p["says"] if n == p["n"] else anyfn.sized(p, n)["says"])
         if n != asked and p.get("scaled", True):
             got["notes"].append(f"It ran at n = {n}, because the buffers for {asked:,} are more than an emulated machine should print.")
     return got

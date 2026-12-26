@@ -1,0 +1,2310 @@
+{
+ "id": "zen3",
+ "name": "AMD Zen 3",
+ "maker": "AMD",
+ "kind": "cpu",
+ "page": "/cpu/",
+ "die": "die-zen3ccd",
+ "about": "A desktop, laptop and server core from 2020: Ryzen 5000 and EPYC 7003. Nothing here was measured on this Mac: each number says who published it. Vectors are 256 bits; it has no AVX-512.",
+ "isa": "x86",
+ "units": [
+  {
+   "id": "core",
+   "name": "Core",
+   "parent": null,
+   "count": null,
+   "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": 1,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": 1,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": 1,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": 1,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": 1,
+   "about": "What it costs when several cores share a line, a cache or the power."
+  }
+ ],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 16,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_3",
+   "on": "Ryzen 9 5950X",
+   "note": "By Wikipedia. Two chiplets of eight. 64 in the largest server chips."
+  },
+  {
+   "unit": null,
+   "name": "Highest clock",
+   "value": 4.9,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_3",
+   "on": "Ryzen 9 5950X",
+   "note": "By Wikipedia. 3.4 is its base."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "7 nm",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Zen_3",
+   "note": "By Wikipedia. TSMC's, for the chiplet with the cores."
+  },
+  {
+   "unit": null,
+   "name": "Threads a core runs",
+   "value": 2,
+   "unit_of": "threads",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "They share the caches, schedulers and registers. The reorder buffer, the store queue and the op queue are split in half."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 256,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "Pipes, registers and the path from the first cache."
+  },
+  {
+   "unit": "front",
+   "name": "What the direction predictor uses",
+   "value": "the path of all earlier branches",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "A branch never seen taken is guessed not taken and takes no place. AMD doesn't give its size."
+  },
+  {
+   "unit": "front",
+   "name": "Loops whose end it learns",
+   "value": 64,
+   "unit_of": "rounds",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. Up to this many, fully."
+  },
+  {
+   "unit": "front",
+   "name": "Indirect jump targets it can tell apart",
+   "value": 1536,
+   "unit_of": "targets",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "They are chosen by the path taken before, and cost as much as the second table."
+  },
+  {
+   "unit": "front",
+   "name": "Jumps in 16 bytes of code before speed suffers",
+   "value": 2,
+   "unit_of": "jumps",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. With three it needs 3 cycles for each, with one in every 2 bytes 10 to 12."
+  },
+  {
+   "unit": "front",
+   "name": "A target the tables don't hold",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "The decoder works it out. AMD's guide doesn't say what that costs."
+  },
+  {
+   "unit": "front",
+   "name": "Decoder and first cache",
+   "value": 16,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. As he measured. AMD says that 32 are fetched. Only the op cache keeps up with six ops a cycle."
+  },
+  {
+   "unit": "front",
+   "name": "Changing from the decoders to the op cache",
+   "value": "only at a jump's target",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back at the same address",
+   "value": "no delay",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese. A chain of them runs at one a cycle."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back in part",
+   "value": 7,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese. 7 to 8. The load must lie wholly inside the store; it need not be aligned."
+  },
+  {
+   "unit": "ls",
+   "name": "A load only partly covered by a store",
+   "value": 18,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese. When the store is aligned to 4 bytes, else 25."
+  },
+  {
+   "unit": "ls",
+   "name": "How a waiting store is found",
+   "value": "by the low 12 bits of the address",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "Of a unit's time, and at least one cycle later."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 32-byte boundary",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "Chips and Cheese saw that only for stores aligned to 4 bytes, and 5 to 6 for others."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 4 KB page",
+   "value": 25,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "note": "By Chips and Cheese. Or 27 when it isn't aligned to 4 bytes. Reading back a store across the page takes 34 to 44."
+  },
+  {
+   "unit": "ls",
+   "name": "Loads that hit the same bank",
+   "value": "one waits",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "Banks are chosen by address bits 3 to 5 and by the way. Aligned loads in a row never clash."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the first cache",
+   "value": "streams, a stride for each instruction, and patterns within a region",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "They fill the second cache too."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the second cache",
+   "value": "streams, and the line next to each miss",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+  },
+  {
+   "unit": "pre",
+   "name": "Turning them off",
+   "value": "a register the operating system sets",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "On some server chips only."
+  },
+  {
+   "unit": "pre",
+   "name": "Code",
+   "value": 15,
+   "unit_of": "lines",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "Up to this many beyond the one that missed, along the path the predictor expects."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": "a load waits for a store it doesn't need",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. When their addresses differ by a multiple of 4096 bytes."
+  },
+  {
+   "unit": "slow",
+   "name": "Old 128-bit vector code after 256-bit AVX code",
+   "value": 100,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "About, for each change. Agner Fog measured 130. VZEROUPPER avoids it."
+  },
+  {
+   "unit": "slow",
+   "name": "Result handed between whole-number and floating-point vector units",
+   "value": 1,
+   "unit_of": "cycle more",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": "a few cycles more",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. For multiply, divide and square root. None with FTZ and DAZ set."
+  },
+  {
+   "unit": "slow",
+   "name": "Writing part of a register",
+   "value": "waits for the register's old value",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+   "note": "By Agner Fog. For 8 and 16 bits, and for part of a vector. A write of 32 bits clears the rest."
+  },
+  {
+   "unit": "slow",
+   "name": "Two addresses for the same memory",
+   "value": "misses the first cache",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "A line is found under one virtual address at a time; the other costs a trip to the second cache."
+  },
+  {
+   "unit": "slow",
+   "name": "PAUSE",
+   "value": 64,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "About. The other thread has the core meanwhile."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "AMD's guide doesn't speak of it. Agner Fog says only that the clock varies with load and heat."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two cores of eight",
+   "value": 17,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://github.com/nviennot/core-to-core-latency/blob/main/README.md",
+   "on": "Ryzen 9 5950X",
+   "note": "By Nicolas Viennot. Compare-and-swap."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between the two chiplets",
+   "value": 85,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://github.com/nviennot/core-to-core-latency/blob/main/README.md",
+   "on": "Ryzen 9 5950X",
+   "note": "By Nicolas Viennot."
+  },
+  {
+   "unit": "many",
+   "name": "The same in a server chip",
+   "value": "23 ns within eight cores, 107 beyond",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/nviennot/core-to-core-latency/blob/main/README.md",
+   "on": "EPYC 7R13",
+   "note": "By Nicolas Viennot. 197 from one socket to the other."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic add nobody else wants",
+   "value": 8,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+   "note": "By Agner Fog. LOCK ADD, about."
+  },
+  {
+   "unit": "many",
+   "name": "Compare-and-swap nobody else wants",
+   "value": 9,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+   "note": "By Agner Fog. LOCK CMPXCHG."
+  },
+  {
+   "unit": "many",
+   "name": "Atomics across 16 bytes",
+   "value": "lose the fast path",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "Keep them within an aligned 16 bytes."
+  },
+  {
+   "unit": "many",
+   "name": "Which cores share the third cache",
+   "value": 8,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+   "note": "Data in another core's second cache is passed on directly within the eight."
+  }
+ ],
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Code, one for each core.",
+   "holds": "instructions",
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "replacement": {
+    "value": "least recently used",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "bandwidth": {
+    "value": 32,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Agner Fog measured 16."
+   }
+  },
+  {
+   "id": "itlb1",
+   "name": "First instruction TLB",
+   "kind": "tlb",
+   "next": "itlb2",
+   "about": "Where pages of code are.",
+   "holds": "instructions",
+   "size": {
+    "value": 64,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "It holds pages of 2 MB and 1 GB too."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "itlb2",
+   "name": "Second instruction TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind it, for code alone.",
+   "holds": "instructions",
+   "size": {
+    "value": 512,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Pages of 2 MB too."
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "dtlb1",
+   "name": "First data TLB",
+   "kind": "tlb",
+   "next": "dtlb2",
+   "about": "Where the pages used last are.",
+   "size": {
+    "value": 64,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Four neighbours can share one place when they lie side by side in memory too. It holds pages of 2 MB and 1 GB as well."
+   },
+   "ways": {
+    "value": "full",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "dtlb2",
+   "name": "Second data TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind it.",
+   "size": {
+    "value": 2048,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Pages of 2 MB too, not of 1 GB."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "AMD's guide doesn't give it. Six walkers handle its misses."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Data, one for each core.",
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "7 for vectors. One more with a scaled index or with three parts to the address."
+   },
+   "bandwidth": {
+    "value": 64,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Two loads of 32. 32 written."
+   },
+   "misses_in_flight": {
+    "value": 24,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "l3",
+   "about": "Code and data, one for each core.",
+   "size": {
+    "value": 512,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "inclusive": {
+    "value": true,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "latency": {
+    "value": 12,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "At least. Agner Fog measured 14, and Chips and Cheese 20 on one server chip, the EPYC 7J13."
+   },
+   "bandwidth": {
+    "value": 32,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "misses_in_flight": {
+    "value": 50,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+    "by": "Chips and Cheese",
+    "note": "Worked out by them from bandwidth and latency: 49.72."
+   }
+  },
+  {
+   "id": "l3",
+   "name": "Third cache",
+   "kind": "cache",
+   "next": "ram",
+   "about": "Holds what the second cache dropped.",
+   "size": {
+    "value": 32,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "For eight cores. 16 MB in laptop chips, 96 with a second layer."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "shared_by": {
+    "value": 8,
+    "unit": "cores",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "write": {
+    "value": "back",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "inclusive": {
+    "value": "victim",
+    "unit": "",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Lines dropped by the second cache fill it. A line also stays here after code is fetched from it, or when several cores read it."
+   },
+   "latency": {
+    "value": 46,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "On average. Agner Fog measured 47."
+   },
+   "bandwidth": {
+    "value": 24,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+    "by": "Chips and Cheese",
+    "note": "One core."
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "kind": "main",
+   "next": null,
+   "about": "DDR4. Its speed belongs to the machine and not to the core.",
+   "latency": {
+    "value": 91.04,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+    "by": "Chips and Cheese",
+    "note": "With 4 KB pages, so that page walks count too.",
+    "on": "Ryzen 9 5950X"
+   },
+   "bandwidth": {
+    "value": 34.96,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+    "by": "Chips and Cheese",
+    "note": "One core.",
+    "on": "Ryzen 9 5950X"
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "guess",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "stage": "front",
+   "about": "Says which way a branch will go before it is worked out.",
+   "takes": [
+    "jump"
+   ],
+   "width": {
+    "value": 1,
+    "unit": "taken jump a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog"
+   },
+   "latency": {
+    "value": 13,
+    "unit": "cycles lost by a wrong guess",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "The common case. The range is 11 to 18."
+   }
+  },
+  {
+   "id": "btb1",
+   "name": "First branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where the jumps used last go to.",
+   "size": {
+    "value": 1024,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "An entry holds two branches when both lie in one line and the first is conditional."
+   },
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Lost by a jump found here. One for calls, returns and indirect jumps."
+   }
+  },
+  {
+   "id": "btb2",
+   "name": "Second branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "A larger and slower one behind the first.",
+   "size": {
+    "value": 6656,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Lost when this one corrects the first."
+   }
+  },
+  {
+   "id": "returns",
+   "name": "Return stack",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where each call came from.",
+   "size": {
+    "value": 32,
+    "unit": "calls",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "For each thread."
+   }
+  },
+  {
+   "id": "opcache",
+   "name": "Op cache",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "line"
+   ],
+   "about": "Keeps instructions that are already decoded, so that they skip the decoders.",
+   "size": {
+    "value": 4096,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Given as 4K: 64 sets of 8 ways, with up to 8 ops in each."
+   },
+   "width": {
+    "value": 8,
+    "unit": "ops a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "bytes",
+   "name": "Instruction byte queue",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "decode"
+   ],
+   "about": "Code that was fetched and waits for the decoders.",
+   "size": {
+    "value": 24,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Of 16 bytes. Half for each of two threads."
+   }
+  },
+  {
+   "id": "decode",
+   "name": "Decoders",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "line"
+   ],
+   "about": "Turn bytes into ops when the op cache doesn't have them.",
+   "width": {
+    "value": 4,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "From 32 bytes at most, and only the first may be longer than 8 bytes."
+   },
+   "note": "Not a limit for a loop that fits the op cache, so the model leaves it out."
+  },
+  {
+   "id": "line",
+   "name": "Op queue",
+   "kind_of": "table",
+   "stage": "front",
+   "next": [
+    "rename"
+   ],
+   "about": "Ops that wait for dispatch.",
+   "size": {
+    "value": null,
+    "unit": "ops",
+    "kind": "unknown",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "note": "Agner Fog says that its size isn't known, and AMD's guide doesn't give it."
+   }
+  },
+  {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+     "note": "Not with both a constant and an offset, nor with an address relative to the code."
+    },
+    {
+     "text": "test + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+    },
+    {
+     "text": "add, sub, and, or, xor + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+    },
+    {
+     "text": "inc, dec + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+     "note": "Not with a jump on the carry flag."
+    },
+    {
+     "text": "adc + jcc",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+     "note": "It isn't on AMD's list."
+    }
+   ]
+  },
+  {
+   "id": "rename",
+   "name": "Dispatch",
+   "kind_of": "width",
+   "stage": "middle",
+   "next": [
+    "rob"
+   ],
+   "about": "Gives each op its place and its registers.",
+   "width": {
+    "value": 6,
+    "unit": "ops a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "At most two for each whole-number scheduler."
+   }
+  },
+  {
+   "id": "moves",
+   "name": "Moves removed",
+   "kind_of": "rule",
+   "stage": "middle",
+   "about": "A move between registers, or a zero made with xor, needs no unit.",
+   "takes": [
+    "move",
+    "zero"
+   ],
+   "width": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog",
+    "note": "Chips and Cheese measured 5.7."
+   },
+   "cases": [
+    {
+     "text": "mov rax, rbx",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+     "note": "Chains of them too."
+    },
+    {
+     "text": "vmovaps ymm0, ymm1",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+    },
+    {
+     "text": "xchg rax, rbx",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+    },
+    {
+     "text": "xor eax, eax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+    },
+    {
+     "text": "sub eax, eax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+    },
+    {
+     "text": "vxorps ymm0, ymm0, ymm0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+    },
+    {
+     "text": "vpcmpeqd ymm0, ymm0, ymm0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+     "note": "It waits for nothing, but needs a unit."
+    },
+    {
+     "text": "mov eax, 0",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2022/11/05/amds-zen-4-part-1-frontend-and-execution-engine/",
+     "note": "By Chips and Cheese. 3.81 a cycle: it uses the units."
+    }
+   ]
+  },
+  {
+   "id": "rob",
+   "name": "Retire queue",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "retire"
+   ],
+   "about": "Holds every op from dispatch until all before it are done.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 256,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "With one thread on the core. Two threads get 128 each."
+   }
+  },
+  {
+   "id": "regs_int",
+   "name": "Whole-number registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
+   ],
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "mul",
+    "mulh",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": 154,
+    "unit": "registers",
+    "kind": "modelled",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Free for work in flight: 192 in all, of which up to 38 hold what is final."
+   }
+  },
+  {
+   "id": "regs_flags",
+   "name": "Flag registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
+   ],
+   "about": "The same for the results of compares.",
+   "takes": [
+    "flags"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "flags",
+   "size": {
+    "value": 122,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/11/05/amds-zen-4-part-1-frontend-and-execution-engine/",
+    "by": "Chips and Cheese"
+   }
+  },
+  {
+   "id": "regs_fp",
+   "name": "Vector registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_fp0",
+    "wait_fp1"
+   ],
+   "about": "The same for vectors and floating point, 256 bits each.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "vload",
+    "crypto"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "fp",
+   "size": {
+    "value": 160,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/11/05/amds-zen-4-part-1-frontend-and-execution-engine/",
+    "by": "Chips and Cheese",
+    "note": "All there are, so fewer are free for work in flight."
+   }
+  },
+  {
+   "id": "wait_line",
+   "name": "Queue before the vector schedulers",
+   "kind_of": "table",
+   "stage": "middle",
+   "next": [
+    "wait_fp0",
+    "wait_fp1"
+   ],
+   "about": "Holds vector work when the schedulers are full, so that the rest can go on.",
+   "size": {
+    "value": 64,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "note": "Work here can't start. The model leaves it out, so it stops too early when the vector schedulers fill."
+  },
+  {
+   "id": "wait_int0",
+   "name": "Whole-number scheduler 0",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu0",
+    "agu0"
+   ],
+   "about": "Where work for unit 0 and address unit 0 waits for its inputs.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "div",
+    "branch",
+    "jump",
+    "load",
+    "vload",
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 24,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver3.td",
+    "by": "LLVM's authors",
+    "note": "AnandTech's number, as the table quotes it. The model puts an op in the emptiest one that takes it. That is the model's own rule: how the chip chooses isn't published."
+   }
+  },
+  {
+   "id": "wait_int1",
+   "name": "Whole-number scheduler 1",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu1",
+    "agu1"
+   ],
+   "about": "The same for unit 1 and address unit 1.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "shift",
+    "mul",
+    "mulh",
+    "load",
+    "vload",
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 24,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver3.td",
+    "by": "LLVM's authors",
+    "note": "AnandTech's number, as the table quotes it."
+   }
+  },
+  {
+   "id": "wait_int2",
+   "name": "Whole-number scheduler 2",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu2",
+    "agu2"
+   ],
+   "about": "The same for unit 2 and address unit 2.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "shift",
+    "load",
+    "vload",
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 24,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver3.td",
+    "by": "LLVM's authors",
+    "note": "AnandTech's number, as the table quotes it."
+   }
+  },
+  {
+   "id": "wait_int3",
+   "name": "Whole-number scheduler 3",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu3",
+    "bru"
+   ],
+   "about": "The same for unit 3 and the branch unit.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 24,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver3.td",
+    "by": "LLVM's authors",
+    "note": "AnandTech's number, as the table quotes it."
+   }
+  },
+  {
+   "id": "wait_fp0",
+   "name": "Vector scheduler 0",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "fp0",
+    "fp2",
+    "fps"
+   ],
+   "about": "Where vector work for pipes 0 and 2 waits.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "crypto",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 32,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "wait_fp1",
+   "name": "Vector scheduler 1",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "fp1",
+    "fp3",
+    "fps"
+   ],
+   "about": "Where vector work for pipes 1 and 3 waits.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fadd",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "simdmul",
+    "simdshift",
+    "shuffle",
+    "crypto",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 32,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "loads",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "agu0",
+    "agu1",
+    "agu2"
+   ],
+   "about": "Loads that wait for their data.",
+   "takes": [
+    "load",
+    "vload"
+   ],
+   "held": [
+    "renamed",
+    "done"
+   ],
+   "size": {
+    "value": 72,
+    "unit": "loads",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "others": [
+     {
+      "value": 116,
+      "unit": "loads",
+      "kind": "documented",
+      "source": "https://old.chipsandcheese.com/2022/11/05/amds-zen-4-part-1-frontend-and-execution-engine/",
+      "by": "Chips and Cheese",
+      "note": "What they could fill: done loads leave it early."
+     }
+    ]
+   }
+  },
+  {
+   "id": "stores",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "agu0",
+    "agu1",
+    "agu2"
+   ],
+   "about": "Stores until they reach the cache.",
+   "takes": [
+    "store",
+    "vstore"
+   ],
+   "held": [
+    "renamed",
+    "written"
+   ],
+   "size": {
+    "value": 64,
+    "unit": "stores",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "Half for each of two threads."
+   }
+  },
+  {
+   "id": "jumps",
+   "name": "Branches in flight",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "alu0",
+    "bru"
+   ],
+   "about": "Branches until they are final.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 48,
+    "unit": "taken jumps",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/11/05/amds-zen-4-part-1-frontend-and-execution-engine/",
+    "by": "Chips and Cheese",
+    "note": "117 when they aren't taken."
+   }
+  },
+  {
+   "id": "alu0",
+   "name": "Whole-number unit 0",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Add, logic and compare. It also divides and takes branches.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "div",
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "alu1",
+   "name": "Whole-number unit 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Add, logic and compare. It also shifts and multiplies.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "shift",
+    "mul",
+    "mulh"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "alu2",
+   "name": "Whole-number unit 2",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Add, logic and compare. It also shifts.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "shift"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "alu3",
+   "name": "Whole-number unit 3",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Add, logic and compare.",
+   "takes": [
+    "int",
+    "flags",
+    "bits"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "bru",
+   "name": "Branch unit",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Only branches.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "agu0",
+   "name": "Address unit 0",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Works out where a load or a store goes.",
+   "takes": [
+    "load",
+    "vload",
+    "store",
+    "vstore"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "note": "Of the three a cycle two may be stores, two vector loads, one a vector store."
+  },
+  {
+   "id": "agu1",
+   "name": "Address unit 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Works out where a load or a store goes.",
+   "takes": [
+    "load",
+    "vload",
+    "store",
+    "vstore"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "agu2",
+   "name": "Address unit 2",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Works out where a load or a store goes.",
+   "takes": [
+    "load",
+    "store"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "fp0",
+   "name": "Vector pipe 0",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating-point multiply, whole-number vectors and AES.",
+   "takes": [
+    "fp",
+    "fmul",
+    "simd",
+    "simdmul",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "fp1",
+   "name": "Vector pipe 1",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating-point multiply, divide, shuffles and shifts, and AES.",
+   "takes": [
+    "fp",
+    "fmul",
+    "fdiv",
+    "fsqrt",
+    "simd",
+    "shuffle",
+    "simdshift",
+    "crypto"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "fp2",
+   "name": "Vector pipe 2",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating-point add, shuffles and shifts.",
+   "takes": [
+    "fadd",
+    "simd",
+    "shuffle",
+    "simdshift"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "fp3",
+   "name": "Vector pipe 3",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Floating-point add and whole-number multiply.",
+   "takes": [
+    "fadd",
+    "simd",
+    "simdmul"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "An op with three inputs in pipe 0 or 1 may borrow one of this pipe's."
+   }
+  },
+  {
+   "id": "fps",
+   "name": "Vector store pipes",
+   "kind_of": "unit",
+   "stage": "back",
+   "about": "Bring a vector to the store queue or to a whole-number register.",
+   "takes": [
+    "vstore"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "For stores: two pipes, but one store a cycle in all."
+   }
+  },
+  {
+   "id": "retire",
+   "name": "Retire",
+   "kind_of": "width",
+   "stage": "end",
+   "about": "Makes results final, in program order.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": 8,
+    "unit": "ops a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "name": "Add, logic",
+   "example": "add rax, rbx",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "move",
+   "name": "Move",
+   "example": "mov rax, rbx",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 6,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "zero",
+   "name": "Zero",
+   "example": "xor eax, eax",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "shift",
+   "name": "Shift",
+   "example": "shl rax, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "flags",
+   "name": "Compare",
+   "example": "cmp rax, rbx",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "mul",
+   "name": "Multiply",
+   "example": "imul rax, rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "mulh",
+   "name": "Multiply, both halves",
+   "example": "mul rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "AMD gives one more for the upper half."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "div",
+   "name": "Divide",
+   "example": "div rbx",
+   "latency": {
+    "value": 17,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "9 to 17 for 64 bits, by the numbers. AMD: 8, and 1 more for every 9 bits of the result.",
+    "most": true
+   },
+   "rate": {
+    "value": 0.08,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "Given as one in 7 to 12 cycles.",
+    "least": true
+   }
+  },
+  {
+   "id": "bits",
+   "name": "Count bits",
+   "example": "popcnt rax, rbx",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "branch",
+   "name": "Branch not taken",
+   "example": "jne loop",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver3.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "jump",
+   "name": "Jump taken",
+   "example": "jmp loop",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver3.td",
+    "by": "LLVM's authors"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog",
+    "note": "A call or a return: one in 2 cycles."
+   }
+  },
+  {
+   "id": "load",
+   "name": "Load",
+   "example": "mov rax, [rbx]",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "5 with a scaled index or with three parts to the address."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "vload",
+   "name": "Load a vector",
+   "example": "vmovups ymm0, [rbx]",
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf",
+    "note": "8 with a scaled index or with three parts to the address."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "store",
+   "name": "Store",
+   "example": "mov [rbx], rax",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "vstore",
+   "name": "Store a vector",
+   "example": "vmovups [rbx], ymm0",
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   }
+  },
+  {
+   "id": "fp",
+   "name": "Multiply and add",
+   "example": "vfmadd231ps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://kib.kiev.ua/x86docs/AMD/Optimization/56665_3.00_Software%20Optimization%20Guide%20for%20AMD%20EPYC%E2%84%A2%207003%20Processors.pdf"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "fmul",
+   "name": "Floating-point multiply",
+   "example": "vmulps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "fadd",
+   "name": "Floating-point add",
+   "example": "vaddps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/microarchitecture.pdf",
+    "by": "Agner Fog",
+    "note": "On other pipes than multiply, so both can run side by side."
+   }
+  },
+  {
+   "id": "fdiv",
+   "name": "Floating-point divide",
+   "example": "vdivps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 10.5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "13.5 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.29,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "Given as one in 3.5 cycles. One in 4.5 with 64-bit numbers."
+   }
+  },
+  {
+   "id": "fsqrt",
+   "name": "Square root",
+   "example": "vsqrtps ymm0, ymm1",
+   "latency": {
+    "value": 14,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "20 with 64-bit numbers."
+   },
+   "rate": {
+    "value": 0.2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "Given as one in 5 cycles. One in 9 with 64-bit numbers."
+   }
+  },
+  {
+   "id": "simd",
+   "name": "Whole-number vectors",
+   "example": "vpaddd ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 4,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "simdmul",
+   "name": "Whole-number vector multiply",
+   "example": "vpmaddubsw ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "simdshift",
+   "name": "Vector shift",
+   "example": "vpslld ymm0, ymm1, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "shuffle",
+   "name": "Shuffle",
+   "example": "vpshufb ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "8 for one that crosses the middle of the vector by a table, as VPERMD does."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  },
+  {
+   "id": "gather",
+   "name": "Gather 32-bit numbers",
+   "example": "vgatherdps ymm0, [rax+ymm1*4], ymm2",
+   "rate": {
+    "value": 0.11,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog",
+    "note": "Given as one in 9 cycles, for eight numbers: 39 ops."
+   }
+  },
+  {
+   "id": "crypto",
+   "name": "AES round",
+   "example": "vaesenc ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://www.agner.org/optimize/instruction_tables.pdf",
+    "by": "Agner Fog"
+   }
+  }
+ ]
+}

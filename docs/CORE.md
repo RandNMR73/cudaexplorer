@@ -7,7 +7,7 @@ What a processor core is made of, from the front end to retirement, and what one
     python3 explorer.py core FILE[:FUNCTION]              # a loop through it: where every slot went, how full each queue was
     python3 explorer.py core FILE --run                   # with the measured time, and the part of it the model can't explain
     python3 explorer.py core FILE --core e --turns 3      # on an efficiency core, three turns instruction by instruction
-    python3 explorer.py core FILE --real                  # with the addresses one call really touches
+    python3 explorer.py core FILE --real                  # with the addresses one call really touches, and the way its branches really go
     python3 explorer.py core FILE --wrong 20              # what if a branch in it is guessed wrong once in 20 turns
     … --json                                              # everything the view knows
 
@@ -30,7 +30,7 @@ A loop with two steady states, and one instruction's life:
 | sizes, widths, latencies of the M3's cores | measured on this Mac by timing, without admin rights, unless marked otherwise |
 | values for an M1 or an A17 Pro beside them | published by the person named |
 | what Apple has published | almost nothing. What nobody has measured says **not known** |
-| what your loop does in the core | **modelled**, one cycle at a time. Nothing watched the core: macOS shows its counters only to an administrator |
+| what your loop does in the core | **modelled**, one cycle at a time. Nothing watched the core cycle by cycle. macOS does give some counts without `sudo`: a thread's exact cycles and instructions, apart for the two kinds of core (that is how every time here is measured), and, with the full Xcode, samples of events such as wrong guesses and cache misses. They say how often something happened in a run, not what each place did in each cycle. Tried from an account that is an administrator; a standard one wasn't |
 
 **Every slot is accounted for.** The narrowest part of a performance core takes 9 instructions a cycle, so a cycle has 9 slots. Each is used, or lost to one cause:
 
@@ -57,6 +57,9 @@ Sizes are how many of one kind fit behind something unfinished. In brackets, wha
 | Return stack | 50 calls (50) | 32 (32) |
 | Instruction TLB | 192 pages (192) | about 192 (128) |
 | Instruction cache | 192 KB, from macOS | 128 KB, from macOS |
+| Random outcomes the predictor learns | about 98,000 by 16 branches, 33,000 by one | about 12,000 by 16 branches, 2,000 by one |
+| Jumps it looks back over | 112, not 116 (100) | 56, not 60 (60) |
+| A learned branch that lately went the other way | 1 cycle later, for about 10 turns | not worked out |
 | From a wrongly guessed branch to the right instructions | 10 cycles, fitted; 15 to 22 lost in all | 12, fitted; 13 to 24 in all |
 | Retire queue | 315 groups of up to 7 (A17 Pro: 320) | 107 groups of up to 7 (59, 60) |
 | Renames in flight | 654 (623) | 128 (111) |
@@ -194,11 +197,34 @@ No loop fills the load or the store queue in the model, because a load there is 
 | `deep/collide.c` | 1.00 | 1.87 | loads that push each other out of the cache; 3.16 in another run. With `--real` 1.26, since only the reuse is modelled and not the sets |
 | `deep/twice.c` | 1.00 | 2.20 | half of its loads miss the first cache |
 
+**Against loops with branches that go both ways.** `core/tests/branchy/run.py show` compares them, with the branches of one call recorded. A call has 4,096 turns, whose outcomes the core can remember from one call to the next, or 200,000, which it can't. In cycles a turn:
+
+| Loop | | Model, 4,096 | Measured | Off | Model, 200,000 | Measured | Off |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `above` | half of its turns add | 2.00 | 2.86 | −30% (−65%) | 9.23 | 9.82 | −6% (−11%) |
+| `rare` | one turn in 64 does more | 1.37 | 1.53 | −10% (−19%) | 1.39 | 1.48 | −6% (−15%) |
+| `ladder` | five ways, by up to four branches | 3.94 | 4.47 | −12% (−54%) | 14.29 | 12.15 | +18% (+11%) |
+| `pack` | stores in half of its turns | 2.00 | 2.87 | −30% (−65%) | 9.25 | 9.77 | −5% (−10%) |
+| `bits` | a loop of up to 6 turns in the loop | 5.97 | 6.47 | −8% (−54%) | 19.25 | 19.12 | +1% (−5%) |
+| `gcds` | divisions, until one leaves nothing | 7.13 | 7.42 | −4% (−4%) | 43.20 | 46.19 | −6% (−9%) |
+| `words` | two branches that know of each other | 2.53 | 1.69 | +49% (+1%) | 4.43 | 3.27 | +36% (+15%) |
+| `steps` | a chain in one way and none in the other | 2.02 | 2.67 | −24% (−24%) | 9.49 | 11.79 | −20% (−24%) |
+| `clip` | three ways | 1.98 | 2.16 | −8% | 7.06 | 6.54 | +8% |
+| `zeros` | a branch behind a branch | 1.95 | 1.91 | +2% | 6.84 | 6.55 | +4% |
+| `every` | the other way every 8 turns, nothing random | 1.99 | 2.01 | −1% | 2.09 | 2.00 | +4% |
+| `digits` | a loop of 1 to 3 turns in the loop | 6.26 | 5.06 | +24% | 9.03 | 8.46 | +7% |
+
+In brackets: the first model's, committed before any of them was timed. It took a branch that is guessed right as free, and was up to 65% too quick where the outcomes are learned.
+An experiment of its own (`core/measure.py show turning`) showed why: a branch that has lately gone the other way is followed a cycle later, for about ten turns, though it is guessed right. With that rule, which comes from the experiment and not from these loops, half of the first 16 are within 11% instead of 15%.
+The last four loops were written after that and predicted before they were timed. Seven of those eight times are within 9%.
+**`words` isn't explained**: the real core is a third quicker than the rule says. Which branches are guessed wrong is modelled throughout, never recorded.
+
 What it leaves out:
 
-- Every load hits the first cache and every branch is guessed right, unless you ask for **Real addresses** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.
-- Every branch inside the loop is taken as not jumping.
-- The load and store queues are only filled by loads that miss, so without real addresses they never stop the model.
+- Every load hits the first cache and every branch is guessed right, unless you ask for **Real places and branches** or **Wrong guess**. A load that steps evenly is taken as fetched ahead.
+- Every branch inside the loop is taken as not jumping, unless you ask for **Real places and branches**. Then one call is recorded and each turn runs what it really ran. Which of those branches the core guesses wrong isn't recorded; that is modelled (`cpu/paths.py`).
+- A learned branch that changes its way every 4 to 6 turns costs up to half a cycle a turn more than the model says, and one with a long pattern up to 0.8.
+- The load and store queues are only filled by loads that miss, so without real places they never stop the model.
 - On an efficiency core, a wrong guess behind 16 or more dependent instructions costs 1 to 2 cycles a turn more than the model says.
 - The load value predictor, wrong guesses about whether a load may pass a store, and everything outside the loop.
 - The oldest instruction that is ready goes first, to the unit that can do the least else. How the real core chooses isn't known.

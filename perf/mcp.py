@@ -45,7 +45,7 @@ HELP = ("Says why a function is slow on the hardware here, from evidence. Call e
         "To make a program faster: start_goal once, read `next` in its answer, change the code yourself, call try_change, and repeat until `stop` says so; then finish_goal gives the gain to report. "
         "To read what a compiler made of a file at any step, call forms. For what a chip is made of call chip, and to time a few instructions here call ask_chip. "
         "To design a chip from Verilog, call designs: it lists the stages from source to layout. Then run_stage, change one thing, run_stage again, and read since_last.")
-PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "lines", "energy", "advice", "caveats")
+PARTS = ("summary", "target", "subject", "workload", "metric", "limit", "causes", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels", "part", "lines", "energy", "advice", "caveats")
 
 
 def tool(name, title, about, props, required=(), runs=False):
@@ -247,7 +247,7 @@ def summary(k) -> dict:
     return {"id": k["id"], "answer": r["answer"], **({"failed": r["failed"]} if r.get("failed") else {}), "main_cause": record.main_cause(r), "backend": r["backend"], "target": r["target"], "subject": r["subject"],
             "workload": r["workload"], "metric": r["metric"], "limit": r["limit"], "causes": r["causes"], "unexplained": r["unexplained"],
             "lines": sorted(r["lines"], key=lambda l: -l["share"])[:5], "advice": r["advice"], **({"memory": m} if (m := flames.memory(k)) else {}), "caveats": r["caveats"], "energy": energy.said(r["energy"]) if r.get("energy") else None,
-            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads")}}
+            "in_record": {n: len(r.get(n, [])) for n in ("lines", "units", "moves", "spans", "stages", "operations", "overheads", "device_time", "counters", "series", "steps", "labels")}}
 
 
 def read_part(args) -> dict:

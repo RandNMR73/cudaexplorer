@@ -143,7 +143,9 @@ class Net:
         """The bits that these are worked out from, the nearest first: back to the registers, and `steps` registers further."""
         makes = self.makers()
         order, seen, now, later = [], set(), [b for b in bits if isinstance(b, int)], []
-        while now:
+        while now or later and steps > 0:
+            if not now:
+                now, later, steps = later, [], steps - 1
             b = now.pop(0)
             if b in seen:
                 continue
@@ -153,9 +155,20 @@ class Net:
             if c and c["type"] != "$initstate":
                 goes = later if FF.match(c["type"]) or c["type"].startswith("$mem") else now
                 goes += [x for k, w in c["connections"].items() if c["port_directions"].get(k) == "input" and k not in ("CLK", "RD_CLK", "WR_CLK") for x in w if isinstance(x, int)]
-            if not now and steps > 0:
-                now, later, steps = later, [], steps - 1
         return order
+
+    def only(self, bits):
+        """The part of the design that these bits depend on, over any number of cycles. A question about them has the same answer there, and is asked faster.
+        A register's starting value is kept with the name that has it, also when only some of its bits matter."""
+        need = set(self.causes(bits, 1 << 30))
+        out = copy.copy(self)
+        cells = {n: c for n, c in self.cells.items() if any(b in need for k, w in c["connections"].items() if c["port_directions"].get(k) == "output" for b in w)}
+        need |= {b for c in cells.values() for w in c["connections"].values() for b in w}
+        whole = lambda w: all(b in need for b in w["bits"] if isinstance(b, int))           # noqa: E731
+        ports = {n: p for n, p in self.ports.items() if p["direction"] == "input" or whole(p)}
+        out.m = {**self.m, "cells": cells, "ports": ports, "netnames": {n: w for n, w in self.names.items() if n in ports or whole(w) or "init" in w.get("attributes", {}) and any(b in need for b in w["bits"])}}
+        out.cells, out.names, out.ports = cells, out.m["netnames"], ports
+        return out
 
     def makers(self) -> dict:
         return {b: c for c in self.cells.values() for k, w in c["connections"].items() if c["port_directions"].get(k) == "output" for b in w if isinstance(b, int)}

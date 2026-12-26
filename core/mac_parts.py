@@ -1,5 +1,5 @@
 """The Apple M3's two cores, part by part, for write_mac.py: what each number measure.py found is a number of, and who published another."""
-from write_mac import A17, FIRESTORM, FLOP, ICESTORM, M1, says
+from write_mac import A17, FIRESTORM, FLOP, ICESTORM, M1, M1_HISTORY, M1_SMALL, says
 
 CORES = [{"id": "p", "name": "Performance core", "about": "Four in this chip. Out of order, nine places a cycle."}, {"id": "e", "name": "Efficiency core", "about": "Four in this chip. Out of order too, five places a cycle."}]
 ABOUT = ("Apple publishes almost nothing about what is inside its cores. The measured values were found by timing on this Mac, without admin rights; the others are from people who measured an M1 or an A17 Pro, whose cores are an earlier "
@@ -22,13 +22,25 @@ def why(what):
 def front(c, big):
     late = c.points("guess_late")
     lost = {k: (late[f"random, {k} adds"][1] - late[f"steady, {k} adds"][1]) / .5 for k in (0, 2, 4, 8)}
-    c.part("guess", "front", "Branch predictor", "predictor", "Says which way each branch will go, long before it is worked out.", extra=["guess_late", "guess_chain", "pattern"],
+    c.part("guess", "front", "Branch predictor", "predictor", "Says which way each branch will go, long before it is worked out.", extra=["guess_late", "guess_chain", "pattern", "learn_1", "learn_256"],
            latency={"value": 10 if big else 12, "unit": "cycles from a wrongly guessed branch to the right instructions", "kind": "modelled", "source": "python3 core/guess_fit.py", "when": c.got("guess_late")["when"], "on": c.on,
                     "note": "Counted from where the branch is worked out: the value with which core/model.py comes nearest to eight measured loops whose branch follows a random bit that never repeats. "
                             + ("All eight come within 0.7 cycles a turn." if big else "They come within 2.2 cycles a turn, too quick where many instructions stand before the branch.") + " What a wrong guess costs in all is more, as the branch waits for its data first.",
                     "others": [c.m(round(lost[0], 1), "cycles lost in all", "guess_late", (round(lost[0], 1), round(lost[8], 1)), f"With one shift between the random number and the branch. With 2 more instructions in a chain it is {lost[2]:.1f}, with 8 more {lost[8]:.1f}.", curve=None),
                                *([c.atlas(15.7, "cycles lost in all", (15.7, 15.7), "In the CPU profiler's loop. It lies between the ones measured here.")] if big else [])]},
-           size=c.m(65536 if big else 4096, "random outcomes learned", "pattern", (65536, 131072) if big else (4096, 65536), "The longest random pattern that repeats and is still guessed right, by 16 copies of one branch." + (" In another run, with the Mac busy, 524,288 were learned too." if big else " Between the two it varies from run to run."), least=True))
+           size=c.m(98304 if big else 12288, "random outcomes learned", "learn_16", (98304, 131072) if big else (12288, 16384),
+                    "The longest random pattern that comes again and again and is still guessed right, by 16 branches that take it in turn. " + (
+                        "One branch alone gets worse past 32,768, and 256 branches past 49,152." if big else "One branch alone gets worse past 2,048, and 256 branches past 16,384.") + " Past the end it fades: twice as many are still guessed better than by chance.",
+                    [c.m(65536 if big else 4096, "random outcomes learned", "pattern", (65536, 131072) if big else (4096, 65536), "The same in steps of two, on another day." + ("" if big else " It varied from run to run."), curve=None)], curve=c.curve("learn_16")))
+    c.part("history", "front", "Branch history", "table", "The jumps made last, by which the predictor tells one passing of a branch from another. A branch that doesn't jump leaves nothing in it.",
+           size=c.m(112 if big else 56, "jumps back", "far_near", (112, 116) if big else (56, 60),
+                    f"A branch goes the way an earlier one went, on a random bit. With {112 if big else 56} jumps between them it is guessed right, with {116 if big else 60} it isn't."
+                    + (" At 124 it came out half as bad, once." if big else "") + " Up to 3,072 branches between them that don't jump leave it guessed right (far_passed).",
+                    [says(M1_HISTORY if big else M1_SMALL, 100 if big else 60, "jumps back")], curve=None), extra=["far_near", "far_taken", "far_passed"])
+    if big:
+        c.part("change", "front", "Branch that changes its way", "rule", "A branch that has lately gone the other way is followed later, even when it is guessed right. Perhaps a first quick guess has to be corrected; only Apple knows.",
+               size=c.m(10, "turns after a change", "turning", (8, 12), "One loop with one jump a turn, whichever way its branch goes. Changing every 10, 12, 16 or 24 turns costs 9.6 to 10.6 cycles a change, and every turn 1 cycle.", curve=c.curve("turning")),
+               latency=c.m(1, "cycles later", "turning", (1, 1.5), "2.01 cycles a turn when it changes every turn, against 1.01 when it never does. Changing every 4 to 6 turns costs up to half a cycle a turn more than that, which the model leaves out."), extra=["turning_random"])
     c.part("jump", "front", "Taken jumps", "rule", "How often the front end can go somewhere else.", takes=["jump"], width=c.m(1, "a cycle", "jumps_4", (.98, 1.0), "", [says(FIRESTORM if big else ICESTORM, 1, "a cycle")]),
            note="Decoding goes on across the jump: a loop of 9 takes one cycle and one of 11 takes 11/9 on a performance core." if big else "Decoding goes on across the jump.")
     c.part("next", "front", "Next-jump tables", "table", "Remembers where jumps go, so that the next group can be fetched at once. It covers so much code, and not so many jumps.",

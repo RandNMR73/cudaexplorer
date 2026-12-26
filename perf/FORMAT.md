@@ -27,12 +27,15 @@ to try. It is JSON:
 | `moves` | list of `{from, to, bytes, busy, limit, source}`: data moved between two units (a memory is a unit too); `limit` is the link's most bytes a second, or `null`, and `busy` the part of the run it was in use, or `null` |
 | `spans` | list of `{unit, name, start, end, cause, source}`: what a unit did when, in seconds from the start of the run. `cause` is `null` while it worked. A span inside another on the same unit is nested in it, and the outer one is listed first; things that overlap without nesting belong to child units |
 | `timeline` | optional `{aligned, complete}` for `spans`: whether times in two units can be compared, and whether every unit of the run is there. The timeline page needs both to say what the run waited for. `path: true` says that `spans` are the critical path itself: one after another, whichever unit they are on, from the start of the run to its end. A span there may have `by`, the unit that ended the wait and handed over to this one, and `with`, the other side of the wait, as in `operations`; `null` is not known |
-| `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below |
+| `stages` | optional list of `{name, parent, share, causes, limit, bytes, saves, source}`: the named parts of one run, summed over its units. See below. A stage may have a `detail`, a few words such as how often it ran, the spread and the shapes of its inputs |
 | `lines` | list of `{file, line, share, causes, source}`, the costliest first. Optional `function`: the name of the function the line is in, so that a whole program's hot line can be looked into on its own |
 | `advice` | list of `{cause, try, predicted, why}`; `predicted` is `{low, high}`, the new cost over the old, or `null`. Optional `at_most`: the part of the run it could save if all of that time went away. That is arithmetic and not a prediction, so `predicted` is then `null` |
 | `caveats` | plain sentences: a busy machine, a counter that was not available, a model that stands in for the real chip |
-| `part`, `steps` | optional: which part of a job on many devices this is, and its steps. See "Parts of a job" |
 | `energy` | optional: joules, watts and where they went. See "Energy and power" |
+| `device_time` | optional list of `{name, share, cause, source}`: what an accelerator did at every moment of the run, averaged over them when there are several. The shares add up to 1, `cause` is `null` where nothing says why |
+| `counters` | optional list of `{name, of, value, unit, said, source}`: what the hardware counted, such as a hit rate or bytes a second. `of` is the kernel or part it belongs to, `said` the hardware's own counters it came from |
+| `series` | optional list of `{name, unit, source, said, least, most, mean, count, points}`: a number followed over the run, such as memory in use, power or how busy a part was. `points` is `[[seconds, value]]`, thinned with the least and most of each stretch kept; the other numbers use every reading. `said` names the counter it came from |
+| `part`, `steps` | optional: which part of a job on many devices this is, and its steps. See "Parts of a job" |
 | `answer` | one sentence for a person who reads nothing else |
 
 A stage is a part of the work with a name, such as a layer in a megakernel, a phase of a CPU program or a step of a Tensix pipeline.
@@ -81,7 +84,8 @@ earlier or simulated; the two are different questions.
 | `units`, `stages` | `[{id or name, joules, kind}]`, for the record's own units and stages. One with a `parent` is inside it and not added again |
 | `parts` | `[{name, joules, kind, shared}]`: parts of the machine, such as the memory or the fast cores. `shared: true` means that other programs' energy is in it, so it is not a part of `joules` |
 | `clock` | `{hz, most, kind}`: how fast it ran, and the most it can (`null` when not known) |
-| `steady` | `{joules, low, high, hz, kind}`: the same work at one agreed clock. A higher clock needs a higher voltage, so the same work can cost twice as much; `compare` and goals use this when both answers have it |
+| `steady` | `{joules, low, high, hz, kind}`: the same work at one agreed clock. A higher clock needs a higher voltage, so the same work can cost twice as much; `compare` and goals use this when both answers have it and ran at different clocks. Its range has to cover the error of going from one clock to the other |
+| `steady_needs` | what it would take to have `steady`, for a reader who wants to compare two clocks |
 | `throttle` | the reasons the hardware gave for holding the clock back: `[]` is none, `null` or left out is not known |
 | `model` | `{name, error, tested}` behind every `modelled` number: its error as a part of a total, and on what it was tested. Needed when a share is modelled |
 | `fast`, `wakeups` | for a processor: joules on its fast cores, and how often an interrupt woke a core for it |

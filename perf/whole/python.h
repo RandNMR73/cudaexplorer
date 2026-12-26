@@ -10,6 +10,7 @@ static inline uint64_t mix(uint64_t h, uint64_t v) { return (h ^ v) * 0x9E3779B9
 static void *(*py_this)(void);
 static uint8_t *py_runtime;
 static void *py_code_type;
+#define CODE_HEAD 192               // the part of a code object that is read to tell which it is
 static int py;                      // 0 none, 9, 11, 12, 13...
 static uint64_t po_interps, po_threads, po_next, po_thread;           // the list of Python's threads, for one that doesn't ask them; 0 is not known
 static uint64_t po_frame, po_prev, po_exec, po_instr, po_file, po_name, po_table, po_first, po_code, po_bytes_size, po_bytes, po_ascii, po_length;
@@ -39,6 +40,7 @@ static void python_look(void) {
     } else if (minor == 9) {
         po_frame = 24; po_prev = 24; po_exec = 32; po_instr = 104; po_file = 104; po_name = 112; po_table = 120; po_first = 40; po_code = 0; po_next = 8;
     } else return;
+    if (po_file > CODE_HEAD - 8 || po_name > CODE_HEAD - 8 || po_table > CODE_HEAD - 8 || po_first > CODE_HEAD - 8) return;
     py_code_type = type;
     py_this = f;
     __sync_synchronize();
@@ -50,6 +52,24 @@ static int peek(uintptr_t a, void *to, size_t n) {
     return a > 4096 && vm_read_overwrite(mach_task_self(), a, n, (vm_address_t)to, &got) == 0 && got == n;
 }
 static inline uintptr_t word(uintptr_t a) { return *(uintptr_t *)a; }
+
+// Which code this is. Its address isn't enough: when a module has been imported its code is freed, and the next one can lie in the same place and begin at line 1
+// too, with its file's name and its tables where the last ones were. So the name's text counts as well, and what the code is made of. Neither changes while it lives.
+static uint64_t file_id(uintptr_t file, uint64_t id, int safe) {
+    uint64_t n = 0, text[64];
+    if (!file || (safe ? !peek(file + po_length, &n, 8) : (n = word(file + po_length), 0))) return id;
+    size_t most = n < sizeof text ? n : sizeof text;            // of a long path the end, which is what differs
+    text[most / 8 < 64 ? most / 8 : 63] = 0;
+    if (safe ? !peek(file + po_ascii + n - most, text, most) : (memcpy(text, (void *)(file + po_ascii + n - most), most), 0)) return id;
+    for (size_t i = 0; i < (most + 7) / 8; i++) id = mix(id, text[i]);
+    return mix(id, n);
+}
+static uint64_t made_id(uintptr_t code, uintptr_t head) {       // the part of it that needs no more than the code object, or a copy of its head
+    uint64_t id = mix(code, *(int32_t *)(head + po_first));
+    for (int at = 16; at < 48; at += 8) id = mix(id, word(head + at));
+    return mix(mix(id, word(head + po_name)), word(head + po_table));
+}
+static uint64_t code_id(uintptr_t code, uintptr_t head, int safe) { return file_id(word(head + po_file), made_id(code, head), safe); }
 
 // A code object's file, name and line table, one after the other in buf. Returns how long they are together, and each one's length in len.
 // Through the kernel, because another thread may have just freed the object.

@@ -1,0 +1,11 @@
+{
+  "about": "Worked out by hand before ml_memory.py was written. The files are made up by memory_make.py. Amounts are MiB.",
+  "mem_full.pickle": {"recipe": "8 weights of 512 at model.py:10, then 10 activations of 1024 at model.py:20, each in a segment of its own. Then 2048 is asked for at model.py:30 with 1024 free on the card, and memory runs out.",
+    "peak": 14336, "end": 14336, "reserved": 14336, "in_pieces": 0, "largest_piece": 0, "asked": 2048, "card_free": 1024, "verdict": "full", "holder": ["model.py", 20, 10240], "grows": null},
+  "mem_pieces.pickle": {"recipe": "40 segments of 100, each cut into two blocks of 50, all in use (cache.py:5). Then the first block of each is freed. 500 is asked for at model.py:30 with 100 free on the card, and memory runs out.",
+    "peak": 4000, "end": 2000, "reserved": 4000, "in_pieces": 2000, "largest_piece": 50, "asked": 500, "card_free": 100, "verdict": "pieces", "holder": ["cache.py", 5, 4000], "grows": null},
+  "mem_grows.pickle": {"recipe": "20 steps: a batch of 100 (train.py:12), then 10 that is kept for ever (train.py:40), then the batch is freed. The history was short, so the first 5 steps are missing from it.",
+    "peak": 300, "end": 200, "reserved": 300, "in_pieces": 100, "largest_piece": 100, "asked": null, "card_free": null, "verdict": null, "holder": ["train.py", 40, 200], "grows": ["train.py", 40]},
+  "mem_fine.pickle": {"recipe": "Weights of 3072 (model.py:10), then 30 steps that each take 1024 (model.py:20) and free it.",
+    "peak": 4096, "end": 3072, "reserved": 4096, "in_pieces": 1024, "largest_piece": 1024, "asked": null, "card_free": null, "verdict": null, "holder": ["model.py", 10, 3072], "grows": null}
+}

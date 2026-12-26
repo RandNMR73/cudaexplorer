@@ -528,7 +528,7 @@
    "unit_of": "cycles",
    "kind": "unknown",
    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/TensixCoprocessor/VectorUnit.md",
-   "note": "The documents give single instructions. A whole function has to be measured on a card."
+   "note": "The documents give single instructions. A whole function has to be measured on a card. tt-metal's repository keeps no table of them."
   },
   {
    "unit": "packer",
@@ -639,6 +639,33 @@
    "note": ""
   },
   {
+   "unit": "noc",
+   "name": "Read of 64 bytes from another tile",
+   "value": 293,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+   "note": "From Tenstorrent's own measurements, in tt-metal. One read over NoC 1, there and back; 205 when the tiles share a row or a column."
+  },
+  {
+   "unit": "noc",
+   "name": "Write of 64 bytes to another tile",
+   "value": 293,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+   "note": "From Tenstorrent's own measurements, in tt-metal. One write over NoC 0, until it is confirmed; 210 when the tiles share a row or a column."
+  },
+  {
+   "unit": "noc",
+   "name": "Slow case: stream of 64-byte writes",
+   "value": 2.8,
+   "unit_of": "bytes/cycle",
+   "kind": "modelled",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+   "note": "Worked out from Tenstorrent's measurement: 256 writes over NoC 0 take 5907 cycles. Writes of 1 KB reach 29 and writes of 8 KB 31."
+  },
+  {
    "unit": "dram",
    "name": "Memory",
    "value": 12884901888,
@@ -695,11 +722,38 @@
   {
    "unit": "dram",
    "name": "Which tiles are best placed for each channel",
-   "value": null,
+   "value": "the one beside it",
    "unit_of": null,
-   "kind": "unknown",
-   "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
-   "note": "The page's fast results use tiles chosen with care, but it doesn't list them."
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/Saturating_DRAM_bandwidth/Saturating_DRAM_bandwidth.md",
+   "note": "One reader for each channel, in the row of its DRAM tile and next to it, so that no two answers share a link. Two readers in one row use different virtual channels. Where that row is switched off, the reader moves to a free row."
+  },
+  {
+   "unit": "dram",
+   "name": "One tile reads one channel, 4 KB at a time",
+   "value": 22.2,
+   "unit_of": "bytes/cycle",
+   "kind": "modelled",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+   "note": "Worked out from Tenstorrent's measurement: 256 reads over NoC 0 take 47337 cycles. Reads of 256 bytes, a slow case, reach 11."
+  },
+  {
+   "unit": "dram",
+   "name": "Read by the best-placed tiles at 14 Gbit/s",
+   "value": 310,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/Saturating_DRAM_bandwidth/Saturating_DRAM_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. Of 336. The chip in this file runs at 12 Gbit/s."
+  },
+  {
+   "unit": "dram",
+   "name": "Slow case: readers in the outer rows or columns",
+   "value": "crowded links",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/Saturating_DRAM_bandwidth/Saturating_DRAM_bandwidth.md",
+   "note": "Twelve readers side by side make the answers of several channels share links, and the memory can't be used in full."
   },
   {
    "unit": "ethernet",
@@ -727,6 +781,42 @@
    "kind": "documented",
    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/EthernetTile/README.md",
    "note": ""
+  },
+  {
+   "unit": "ethernet",
+   "name": "One link, each way",
+   "value": 12.5,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "The line rate."
+  },
+  {
+   "unit": "ethernet",
+   "name": "Part of the line rate that data can use",
+   "value": 96,
+   "unit_of": "%",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. The rest is packet headers."
+  },
+  {
+   "unit": "ethernet",
+   "name": "One more chip on the way",
+   "value": 711,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. Routing in one dimension; 874 in two."
+  },
+  {
+   "unit": "ethernet",
+   "name": "Slow case: small collectives",
+   "value": "fixed cost first",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tech_reports/CCLs/CCL_bandwidth.md",
+   "note": "From Tenstorrent's own measurements, in tt-metal. Starting costs microseconds whatever the size: 1.2 to launch and 0.8 to connect, then two barriers that grow by 0.95 for each chip on the way."
   },
   {
    "unit": "pcie",
@@ -872,10 +962,11 @@
     "note": "1 GiB each, two behind each group of three tiles."
    },
    "latency": {
-    "value": null,
-    "kind": "unknown",
-    "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/WormholeB0/DRAMTile/README.md",
-    "note": "The documents give the network's delay a hop but not the memory's own."
+    "value": 397,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/tenstorrent/tt-metal/blob/345c4fbe5710dc5881d50fecd9b644fe060386be/tt_metal/impl/experimental/noc_estimator/latencies/noc_latencies.yaml",
+    "note": "From Tenstorrent's own measurements, in tt-metal. One 64-byte read by a tile, there and back over NoC 1, so the network is in it. 500 over NoC 0."
    },
    "bandwidth": {
     "value": 288,
@@ -1013,13 +1104,13 @@
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
-    "note": "The page doesn't say how lines are placed."
+    "note": "The page doesn't say how lines are placed. tt-metal's kernel library documents and its reports don't say either."
    },
    "replacement": {
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
-    "note": "The page doesn't say."
+    "note": "The page doesn't say. tt-metal's kernel library documents and its reports don't say either."
    }
   },
   {
@@ -1067,13 +1158,13 @@
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
-    "note": "The page doesn't say how lines are placed."
+    "note": "The page doesn't say how lines are placed. tt-metal's kernel library documents and its reports don't say either."
    },
    "replacement": {
     "value": null,
     "kind": "unknown",
     "source": "https://github.com/tenstorrent/tt-isa-documentation/blob/8c71bed9ac974ad6051ad9a4de89a5cdb9d5d596/TensixTile/BabyRISCV/InstructionCache.md",
-    "note": "The page doesn't say."
+    "note": "The page doesn't say. tt-metal's kernel library documents and its reports don't say either."
    }
   },
   {

@@ -22,9 +22,11 @@ window.KXDeep = (app) => {
   const loopOf = (s) => s.built && s.built.loops[s.loop];
   const cyclesKey = (s) => JSON.stringify([app.key(s), loopOf(s) && loopOf(s).start, cpuOf(s), C.turns, C.first]);
   /* Chips known part by part (core/chips/), and this Mac's among them: asked for once. */
-  let known = null, mine = null;
-  const learn = () => { if (!known) { known = []; call("pipeline", { chip: null }).then((c) => { known = KXCore.choices(c.chips); mine = c.id && known.some(([v]) => v.startsWith(c.id + ":")) ? `${c.id}:${c.cores[0].id}` : null; }, () => {}).then(() => { known.done = true; app.draw(); }); } return known.done; };
+  let known = null, mine = null, drawn = [];
+  const learn = () => { if (!known) { known = []; call("pipeline", { chip: null }).then((c) => { known = KXCore.choices(c.chips); drawn = c.chips.filter((x) => x.programs !== "arm64"); mine = c.id && known.some(([v]) => v.startsWith(c.id + ":")) ? `${c.id}:${c.cores[0].id}` : null; }, () => {}).then(() => { known.done = true; app.draw(); }); } return known.done; };
   const inside = (s) => { const v = cpuOf(s) === OWN ? mine : cpuOf(s); return s.id === "arm" && v && known.some(([x]) => x === v) ? v : null; };
+  /* The file about the chip whose table is used here, if there is one: its core can be drawn, though no program is followed through it. */
+  const file = (s) => { const m = app.state().models[s.arch].find((x) => x.id === cpuOf(s)); return m && drawn.find((c) => c.name === m.label || c.name.endsWith(" " + m.label)); };
   async function ask(s, run) {
     const of = cyclesKey(s), loop = loopOf(s);
     if (C.asked === of && !run) return;
@@ -58,12 +60,13 @@ window.KXDeep = (app) => {
     const of = cyclesKey(s);
     if (C.error && C.error.of === of) return { body: [head, h("div", { class: "error" }, C.error.text)] };
     if (!C.got || C.got.of !== of) { if (!s.busy && !s.stale) ask(s); return { body: [head, h("div", { class: "empty" }, s.stale ? "Fix the build first." : "Working out the schedule…")] }; }
-    const g = C.got, c = g.check;
+    const g = C.got, c = g.check, f = file(s);
     const say = h("div", { class: "dp-say" }, h("span", { class: "big" }, `${g.range ? g.range.map((v) => num(v, v < 9.5 && v % 1 > .05 && v % 1 < .95 ? 1 : 0)).join(" to ") : num(g.cycles)} cycles a turn`, kind("modelled")),
       c && c.cycles != null && h("span", { class: "big" }, `${num(c.cycles)} cycles a turn`, kind("measured")), h("p", {}, g.limit.text));
-    const body = [head, say, h("p", { class: "note", style: "padding-top:0" }, `Model: ${g.model}. This chip's parts aren't known one by one, so there is no picture of its inside.`), ...(g.doubts || []).map((t) => h("p", { class: "note", style: "padding-top:0" }, t))];
+    const body = [head, say, h("p", { class: "note", style: "padding-top:0" }, `Model: ${g.model}. ${f ? "Its parts are drawn at the end, but no program is followed through them yet." : "This chip's parts aren't known one by one, so there is no picture of its inside."}`), ...(g.doubts || []).map((t) => h("p", { class: "note", style: "padding-top:0" }, t))];
     if (c) body.push(h("p", { class: "note", style: "padding-top:0" }, c.error || [c.text, ...c.notes].join(" ")));
     body.push(h("div", { class: "dp-cols" }, schedule(g, s), h("div", {}, bounds(g), waits(g))));
+    if (f) body.push(KXCore.alone(app, f.id));
     body.push(sources(g, [g.note]));
     return { body };
   }
@@ -113,8 +116,8 @@ window.KXDeep = (app) => {
     const held = g.held.reduce((a, x) => { a[x.kind] = (a[x.kind] || 0) + x.cycles; return a; }, {});
     const NAME = { result: "waiting for a result", store: "waiting for a store", unit: "waiting for a unit", "front end": "coming in", "taken branch": "jumping back", window: "the window being full" };
     const list = Object.entries(held).filter(([, v]) => v > .02).sort((a, b) => b[1] - a[1]);
-    return h("div", {}, list.length && h("p", { class: "dp-h" }, "Where a settled turn goes ", h("span", { class: "muted" }, "walking back from the last result")), list.length && h("table", { class: "t" }, h("tbody", {}, list.map(([k, v]) => h("tr", {}, h("td", {}, NAME[k][0].toUpperCase() + NAME[k].slice(1)), h("td", {}, num(v)))))),
-      worst.length && h("p", { class: "dp-h" }, "Queued longest for a unit ", h("span", { class: "muted" }, "cycles, settled, once the window has filled")), worst.length && h("table", { class: "t dp-t" }, h("tbody", {}, worst.map((r) => h("tr", { onclick: () => r.line && app.go(r.line) }, h("td", { class: "code" }, words(r)), h("td", {}, num(r.waits_for_unit)))))));
+    return h("div", {}, list.length > 0 && h("p", { class: "dp-h" }, "Where a settled turn goes ", h("span", { class: "muted" }, "walking back from the last result")), list.length > 0 && h("table", { class: "t" }, h("tbody", {}, list.map(([k, v]) => h("tr", {}, h("td", {}, NAME[k][0].toUpperCase() + NAME[k].slice(1)), h("td", {}, num(v)))))),
+      worst.length > 0 && h("p", { class: "dp-h" }, "Queued longest for a unit ", h("span", { class: "muted" }, "cycles, settled, once the window has filled")), worst.length > 0 && h("table", { class: "t dp-t" }, h("tbody", {}, worst.map((r) => h("tr", { onclick: () => r.line && app.go(r.line) }, h("td", { class: "code" }, words(r)), h("td", {}, num(r.waits_for_unit)))))));
   }
   const sources = (g, more) => h("details", { class: "dp-more" }, h("summary", {}, "Where these numbers come from"), Object.values(g.sources).map((x) => h("p", {}, kind(x.kind), x.source)), more.filter(Boolean).map((t) => h("p", {}, t)));
 

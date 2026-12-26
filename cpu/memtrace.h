@@ -7,7 +7,7 @@
 #include <sched.h>
 #include <stdatomic.h>
 typedef uint64_t u64;
-typedef struct { int row, size, kind; } Site;          /* kind: 1 reads, 2 writes, 3 both, 0 a loop's end, 4 to 6 memcpy, memset, bzero */
+typedef struct { int row, size, kind; } Site;          /* kind: 1 reads, 2 writes, 3 both, 0 a loop's end, 4 to 6 memcpy, memset, bzero, 7 a branch, 8 not taken */
 extern const Site mt_sites[];
 extern const int mt_nsites;
 
@@ -57,6 +57,11 @@ static void *mt_new(size_t bytes) {
   if (!p) { fprintf(stderr, "memory map: out of memory\n"); _exit(65); }
   return p;
 }
+/* the first thread's branches in order: twice its row, and 1 more when it fell through: only with MT_PATH, the most there may be */
+#ifndef MT_PATH
+#define MT_PATH 0
+#endif
+static uint32_t *mt_path, mt_npath;
 static u64 mt_hash(u64 x) { x *= 0x9e3779b97f4a7c15ull; return x ^ (x >> 29); }
 
 static Thread *mt_start(void) {
@@ -220,6 +225,7 @@ static void mt_touch(Thread *t, int site, u64 addr, u64 size, int rw) {
 void mt_hit(u64 addr, u64 site, const u64 *x) {
   Thread *t = mt_me ? mt_me : mt_start();
   const Site *s = &mt_sites[site];
+  if (s->kind >= 7) { if (t->main && mt_npath < MT_PATH && atomic_load_explicit(&mt_on, memory_order_relaxed)) mt_path[mt_npath++] = (uint32_t)s->row << 1 | (s->kind == 8); return; }
   if (s->kind == 0) { if (atomic_load_explicit(&mt_on, memory_order_relaxed)) t->stat[site].count++; return; }
   if (s->kind <= 3) { mt_touch(t, (int)site, addr, s->size, s->kind); return; }
   /* a copy or a fill in the C library: its range is known here, the size of its steps isn't, so it counts as one access a line */
@@ -410,6 +416,7 @@ static int mt_run(const Param *ps, int np, int ns, void (*call)(size_t), int arg
   }
   mt_image_hi = mt_image_hi - text + mt_image_lo;
   mt_deadline = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + strtoull(argv[8], 0, 10) * 1000000000ull;
+  if (MT_PATH) mt_path = mt_new(4 * (size_t)MT_PATH + 4);
   atomic_store(&mt_phase, 1);
   atomic_store(&mt_on, 1);
   mt_filling = warm;
@@ -429,6 +436,12 @@ static int mt_run(const Param *ps, int np, int ns, void (*call)(size_t), int arg
   call(n);
   atomic_store(&mt_on, 0);
   mt_print(argv[9]);
+  if (MT_PATH) {
+    FILE *f = fopen("path.bin", "wb");
+    if (!f) { fprintf(stderr, "memory map: can't write the branches\n"); return 65; }
+    fwrite(mt_path, 4, mt_npath, f);
+    fclose(f);
+  }
   if (MT_RAW) {
     FILE *f = fopen("raw.bin", "wb");
     if (!f) { fprintf(stderr, "memory map: can't write the accesses\n"); return 65; }

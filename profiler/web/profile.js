@@ -11,8 +11,10 @@
   const pct = (x) => (x == null ? "–" : x > 0 && x < 0.005 ? "<1%" : Math.round(100 * x) + "%");
   const count = (x) => (x == null ? "–" : x.toLocaleString("en-US"));
   const time = (s) => { if (s == null) return "–"; if (Math.abs(s) < 1e-12) return "0 ns"; for (const [u, by] of [["s", 1], ["ms", 1e3], ["µs", 1e6]]) if (s * by >= 1) return +(s * by).toPrecision(3) + " " + u; return +(s * 1e9).toPrecision(3) + " ns"; };
-  const cost = (v, unit) => (unit === "s" || unit === "seconds" ? time(v) : `${v >= 1000 ? Math.round(v).toLocaleString("en-US") : +v.toPrecision(3)} ${unit}`);
+  const bytes = (v) => { for (const [u, by] of [["GiB", 2 ** 30], ["MiB", 2 ** 20], ["KiB", 1024]]) if (Math.abs(v) >= by) return +(v / by).toPrecision(3) + " " + u; return Math.round(v) + " B"; };
+  const cost = (v, unit) => (unit === "s" || unit === "seconds" ? time(v) : unit === "B" ? bytes(v) : unit === "B/s" ? +(v / 1e9).toPrecision(3) + " GB/s" : unit === "%" ? +v.toPrecision(3) + "%" : `${v >= 1000 ? Math.round(v).toLocaleString("en-US") : +v.toPrecision(3)} ${unit}`);
   const money = cost;
+  const held = () => A.metric.unit === "B";                      // a recording of memory: it says nothing about time
   const share = (x) => (A.metric.unit === "s" || A.metric.unit === "seconds" ? time(x * A.metric.value) : cost(x * A.metric.value, A.metric.unit));
   const when = (t) => new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
   const range = (p) => { const s = (v) => pct(Math.abs(1 - v)); return p.high > 1 ? `between ${s(p.low)} faster and ${s(p.high)} slower` : p.low === p.high ? s(p.low) + " less time" : `${s(p.high)} to ${s(p.low)} less time`; };
@@ -39,11 +41,11 @@
       facts.push(["Biggest", h("span", {}, h("b", {}, f.name), `, ${pct(f.most.saves)} of ${whose} `, kind(f.source))], ["Where", f.file ? h("span", {}, place(f), " ", slow(f)) : "Not known: no line stands out in this answer."], ["Why", f.why],
         ["Fixing it could save", h("span", {}, h("b", {}, `at most ${pct(f.most.saves)}`), `, which leaves ${cost(f.most.cost, f.most.unit)}. That is all the time it takes; a real fix saves less.`)],
         ["What to try", f.tip ? h("span", {}, told(f.tip.try), " ", h("span", { class: "muted" }, gain(f.tip) + (f.tip.predicted && 1 - f.tip.predicted.low > f.most.saves + .01 ? " That is more than this cause's own time, so it counts on others going with it." : ""))) : "Not known: this answer has no advice for it."]);
-    } else facts.push(["Biggest", "Not known: more is unexplained than any one cause explains."]);
+    } else if (!held()) facts.push(["Biggest", "Not known: more is unexplained than any one cause explains."]);
     facts.push(["Total", h("span", {}, h("b", {}, cost(m.value, m.unit)), ` ${m.name}${spread}, ${m.samples} ${m.samples === 1 ? "run" : "samples"} `, kind(m.source), A.own.value < m.value ? h("span", {}, ` About ${cost(A.own.value, A.own.unit)} without this profiler `, kind(A.own.source)) : null)],
       ["Least possible", A.limits.length ? A.limits.slice(0, 1).map((l) => `${cost(l.value, l.unit)} for ${l.of}${l.gap ? `, so this takes ${l.gap < 1.1 ? "about that" : +l.gap.toPrecision(2) + " times as long"}` : ""}. Set by ${l.reason} (${l.source})${l.why ? `. ${l.why}` : ""}`) : "Not known for this work."]);
     if (A.memory) facts.push(["Memory", h("span", {}, h("b", {}, KXFlame.amount(A.memory.peak, "B")), ` at the peak, ${time(A.memory.at)} after the start `, kind(A.memory.source), A.memory.lines[0] && A.memory.lines[0].share >= .1 ? h("span", {}, " Most of it from ", place(A.memory.lines[0]), `, ${KXFlame.amount(A.memory.lines[0].amount, "B")}.`) : ".", " ", h("span", { class: "muted" }, A.memory.why))]);
-    if (A.energy) facts.push(["Energy", energy()]);
+    if (A.energy && !held()) facts.push(["Energy", energy()]);
     return h("section", { "aria-label": "The biggest bottleneck" }, back ? h("p", { style: "margin-bottom:8px" }, h("button", { class: "link", onclick: () => open(back.id) }, `Back to ${back.title}`)) : null, A.flags.map((x) => h("p", { class: "warnline" }, x)),
       h("p", { class: "what" }, `${A.title} on ${A.target.name}, ${when(A.when)}`),
       h("p", { class: "lead" }, rich(A.answer)),
@@ -79,11 +81,21 @@
       short && h("button", { class: "link", onclick: () => open(c.a) }, "Open the one before")), h("p", { class: "muted", style: "margin:3px 0 8px" }, c.said),
       c.energy && c.energy.ratio ? h("p", { style: "margin:0 0 8px" }, `Energy: ${joules(c.energy.before.value)} before, ${joules(c.energy.after.value)} now, ${+c.energy.ratio.value.toPrecision(3)} times as much. `, h("span", { class: "muted" }, c.energy.why)) : null,
       c.energy && c.energy.warning ? h("p", { class: "warnline" }, c.energy.warning) : null,
-      table(["What moved most", "Before", "After", "Change"], moved.map((x) => [x.label, cost(x.before, c.before.unit), cost(x.after, c.after.unit), (x.after >= x.before ? "+" : "−") + cost(Math.abs(x.after - x.before), c.after.unit)])),
+      held() ? null : table(["What moved most", "Before", "After", "Change"], moved.map((x) => [x.label, cost(x.before, c.before.unit), cost(x.after, c.after.unit), (x.after >= x.before ? "+" : "−") + cost(Math.abs(x.after - x.before), c.after.unit)])),
       short ? null : h("ul", { class: "notes" }, c.notes.map((n) => h("li", {}, n))));
   }
 
+  /* What a recording holds beside its causes: what the accelerator did, what its counters said and what was followed over time. */
+  function recorded() {
+    const did = [...(A.device_time || [])].sort((a, b) => b.share - a.share), counted = A.counters || [], followed = A.series || [], most = 40;
+    const more = (rows) => (rows.length > most ? unknown(`And ${count(rows.length - most)} more, in the answer as data: add --json in a terminal.`) : null);
+    return [did.length ? section("What the accelerator did", "adds up to 100% of the run", table(["Doing", "Share", "Kind"], did.map((r) => [r.name, pct(r.share), kind(r.source)]), [0, 2])) : "",
+      counted.length ? section("Counters", "each with what it was worked out from", table(["Number", "Of", "Value", "From", "Kind"], counted.slice(0, most).map((r) => [r.name, r.of, cost(r.value, r.unit), r.said.replaceAll("`", ""), kind(r.source)]), [0, 1, 3, 4], "said"), more(counted)) : "",
+      followed.length ? section("Over time", "the least, average and most of each", table(["Number", "Least", "Average", "Most", "Readings", "Kind"], followed.slice(0, most).map((r) => [r.name, cost(r.least, r.unit), cost(r.mean, r.unit), cost(r.most, r.unit), count(r.count), kind(r.source)]), [0, 5]), more(followed)) : ""];
+  }
+
   function whole() {
+    if (held()) return "";
     const go = (g) => () => { picked = g.id; tabs("cause"); draw(); };
     return section("Where all the time went", `adds up to 100% of ${cost(A.metric.value, A.metric.unit)}` + (A.program ? ". Of the watched run, this profiler included" : ""),
       h("div", { class: "whole" }, A.groups.filter((g) => g.share > 0).map((g) => h("button", { class: g.id === "unexplained" ? "none" : "", style: `flex:${g.share} 1 0;${paint(g.id) ? "background:" + paint(g.id) : ""}`, "aria-label": `${g.label}, ${pct(g.share)}`,
@@ -144,6 +156,7 @@
 
   let by = "time";
   function advice() {
+    if (held()) return section("What to try", "", A.advice.length ? A.advice.map((a) => h("div", { class: "tip-row" }, h("div", {}, told(a.try)), h("div", { class: "muted" }, a.why))) : unknown("Not known: this answer has no advice."));
     const can = A.energy && A.energy.next.length, joule = can && by === "energy", from = joule ? A.energy : A;
     const cost = (v, unit) => (unit === "J" ? joules(v) : money(v, unit));
     return section("What to do next, in order", joule ? "parts of its energy" : A.program ? "parts of the program's own time, without this profiler's" : "",
@@ -163,13 +176,14 @@
 
   /* The flame graph is made once for an answer, so that drawing the rest again keeps where it was zoomed. */
   function memory() {
-    if (!A.program) return "";
+    if (!A.program && !A.flame) return "";
     if (!A.flame) return section("Memory and time by path of calls", "", unknown("Not known in this answer: it is from before the profiler kept paths of calls, or from hardware that doesn't. Run it again to have them."));
     return A.graph ||= KXFlame.make(A.id, { held: A.held, others: A.flames, source, when });
   }
 
   /* ---------------- the right side */
   function cause() {
+    if (held()) return [h("h3", {}, "Memory, not time"), unknown("This recording says who held memory and nothing about where time went. The graph on the left has every path of calls that held some.")];
     const g = group(picked);
     if (!g) return unknown("Choose a cause on the left.");
     const calls = (A.operations || []).filter((o) => o.cause === g.cause && (g.id === "timers") === (o.cause === "waiting" && TIMER.test(o.name)));
@@ -266,7 +280,7 @@
 
   function draw() {
     const top = $("answer").scrollTop;
-    $("answer").replaceChildren(first(), since(), whole(), power(), path(), memory(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, A.again)));
+    $("answer").replaceChildren(first(), since(), whole(), ...recorded(), ...(held() ? [] : [power(), path()]), memory(), advice(), attempts(), section("In a terminal", "", h("p", { class: "muted", style: "margin-bottom:6px" }, "This asks the same again. The page never starts a saved answer's program by itself."), h("pre", { class: "exact" }, A.again)));
     $("answer").scrollTop = top;
   }
   const fail = (e) => $("answer").prepend(h("div", { class: "error", role: "alert" }, rich(e.message)));
