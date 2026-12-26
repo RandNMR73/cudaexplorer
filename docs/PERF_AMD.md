@@ -15,7 +15,7 @@ can say what the kernel does but **not why it is slow**.
 | `…_pc_sampling_host_trap.csv` | MI200 and later | where waves were, without reasons |
 | `…_kernel_trace.csv` | any | how long each dispatch took. It explains nothing alone, and gives the samples beside it a time and a name |
 
-Counter files are refused: they say how much happened and not what the time went to.
+Counter files (`…_counter_collection.csv`) say how much happened, and hardly what the time went to. `--on trace` reads them: hit rates, bandwidth and waiting by kernel, see [PERF_TRACE.md](PERF_TRACE.md#counter-files).
 
 ## How time becomes a cause
 

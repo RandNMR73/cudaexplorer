@@ -17,7 +17,7 @@ SAID = {WORK: "working", WAIT: "waiting", "gap": "between stages", "before": "be
 
 def show(v, most=12) -> str:
     p = v.page()
-    lines = [v.answer, "", f"  {p['title']}: {len(p['places'])} x {p['place']}, {len(p['workers'])} x {p['kind']}, {p['pieces']:,} pieces, {span(p['ns'])}"
+    lines = [v.answer, *([p["untried"]] if p["untried"] else []), "", f"  {p['title']}: {len(p['places'])} x {p['place']}, {len(p['workers'])} x {p['kind']}, {p['pieces']:,} pieces, {span(p['ns'])}"
              + (" (MADE UP, for testing)" if p["made"] else f" ({p['source']} by {p['tool']})")]
     lines += ["", f"  {'Stage':<28}{'working':>9}{'waited for':>12}{'pieces':>8}{'median':>10}{'longest':>10}   halving it saves"]
     for s in sorted(p["stages"], key=lambda s: -s["share"])[:most]:
@@ -26,7 +26,7 @@ def show(v, most=12) -> str:
                      f"{span(s['longest']['ns']) if s['longest'] else '-':>10}   {saves}")
     lines.append("  Waited for: how much of the run the others stood still for that stage. Both are averages over all, and more than one can be waited for at once.")
     if p["chain"]:
-        lines += ["", "  What set the run's length (worked out from the times: the file doesn't say what ended a wait)"]
+        lines += ["", "  What set the run's length " + ("(by the file's links from each call to the work it started)" if p["linked"] else "(worked out from the times: the file doesn't say what ended a wait)")]
         lines += [f"    {r['share']:>6.1%}  {span(r['ns']):>8}  {SAID[r['state']]}{' in ' + r['stage'] if r['stage'] else ''}" for r in p["chain"]["by"][:most]]
     if p["blockers"]:
         lines += ["", "  What the others waited for (all their waiting added up)"]
@@ -49,7 +49,7 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     argv = argv[1:] if argv[:1] == ["timeline"] else argv
     ap = argparse.ArgumentParser(prog="explorer.py timeline", description="Every SM, warp or thread over time: its stages and waits, what probably ended each wait, and the chain that set the run's length.")
-    ap.add_argument("what", nargs="?", help="a Helion, Intra-Kernel Profiler, Megakernels (.mkprof) or Chrome trace; an id from `history`, or `last`; nothing for the page's examples")
+    ap.add_argument("what", nargs="?", help="a Helion, Intra-Kernel Profiler, Megakernels (.mkprof), PyTorch, Nsight Systems (.sqlite) or other Chrome trace; an id from `history`, or `last`; nothing for the page's examples")
     ap.add_argument("--text", action="store_true", help="print it instead of opening the page")
     ap.add_argument("--json", action="store_true", help="the same as data; times are in ns")
     ap.add_argument("--port", type=int, default=None)

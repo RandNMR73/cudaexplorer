@@ -220,7 +220,7 @@ def moved(d, most=10) -> list[dict]:
 def amount(v, unit) -> str:
     """A number for a person."""
     if unit == "B":
-        for name, by in (("GB", 1 << 30), ("MB", 1 << 20), ("KB", 1 << 10)):
+        for name, by in (("GiB", 1 << 30), ("MiB", 1 << 20), ("KiB", 1 << 10)):
             if abs(v) >= by:
                 return f"{v / by:.3g} {name}" if abs(v) < 1000 * by else f"{v / by:,.0f} {name}"
         return f"{v:.0f} B"
