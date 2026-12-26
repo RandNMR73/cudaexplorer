@@ -26,6 +26,7 @@ class Item:
     where: str = ""                 # the block inside the design, when the module isn't the top
     note: str = ""
     why: str = ""                   # what its failure means
+    guess: bool = False             # the stage suggested it, so that it breaks says nothing about the design unless somebody meant it
     answer: str = "unknown"
     because: str = ""
     cycle: int | None = None

@@ -1,0 +1,1 @@
+{"title": "A row of units, with a package", "files": ["types.sv", "chip.sv"], "top": "chip", "clock": "clk", "reset": "rst"}
