@@ -108,9 +108,9 @@
   {
    "id": "tma",
    "name": "Tensor memory accelerator",
-   "parent": "chip",
-   "count": null,
-   "about": "Copies boxes of a tensor between device and shared memory without holding up a warp. How many there are isn't published."
+   "parent": "sm",
+   "count": 1,
+   "about": "Copies boxes of a tensor between device and shared memory without holding up a warp."
   },
   {
    "id": "dpx",
@@ -798,6 +798,15 @@
    "source": "https://arxiv.org/pdf/2501.12084#page=16",
    "on": "H800 PCIe, the same GH100 chip",
    "note": "Luo and others. 728.5 with zeros: the 350 W card lowers its clock."
+  },
+  {
+   "unit": "lsu",
+   "name": "Load and store lanes in a partition",
+   "value": 8,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=21",
+   "note": "Drawn so in the picture of the SM."
   },
   {
    "unit": "dpx",
@@ -2990,11 +2999,11 @@
     "copy"
    ],
    "count": {
-    "value": null,
+    "value": 1,
     "unit": "in an SM",
-    "kind": "unknown",
-    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=22",
-    "note": "NVIDIA's whitepaper and blog and Luo and others describe what it does and not how many there are."
+    "kind": "documented",
+    "source": "https://www.ece.lsu.edu/koppel/gp/refs/gtc22-whitepaper-hopper.pdf#page=21",
+    "note": "As NVIDIA draws the SM"
    },
    "rate": {
     "value": null,
@@ -3056,7 +3065,7 @@
      "says": "unknown",
      "kind": "unknown",
      "source": "Looked for in the documents and papers named in the note, and in this repository",
-     "note": "No measurement of Hopper separates writes from reads"
+     "note": "Nobody separated writes from reads on Hopper. On an RTX A6000 (Ampere) a load that finishes together with an instruction of fixed latency waits a cycle (Huerta and others)"
     }
    ]
   },

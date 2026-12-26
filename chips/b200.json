@@ -2842,7 +2842,7 @@
      "says": "unknown",
      "kind": "unknown",
      "source": "Looked for in the documents and papers named in the note, and in this repository",
-     "note": "No measurement separates writes from reads"
+     "note": "Nobody separated writes from reads on this chip. On an RTX A6000 (Ampere) a load that finishes together with an instruction of fixed latency waits a cycle (Huerta and others)"
     }
    ]
   },
