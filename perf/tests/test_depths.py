@@ -35,10 +35,10 @@ class Claims(unittest.TestCase):
             self.assertIn("neither", " ".join(depths.unbacked("linux")))
 
     def test_nothing_without_a_run_on_the_chip_is_called_measured(self):
-        """What has run on real hardware here: this Mac's M3 and NVIDIA's L4. Add to this only with a graded run on the chip."""
-        self.assertEqual({(r["backend"], r["depth"]) for r in depths.claims() if r["state"] == "measured"}, {("cpu", 4), ("cuda", 4)})
+        """What has run on real hardware here: this Mac's M3, its GPU, and NVIDIA's L4. Add to this only with a graded run on the chip."""
+        self.assertEqual({(r["backend"], r["depth"]) for r in depths.claims() if r["state"] == "measured"}, {("cpu", 4), ("cuda", 4), ("metal", 4), ("metal", 1)})
         self.assertEqual({r["backend"] for n in ("M3", "NVIDIA L4") for r in depths.look(n)["ways"] if r["state"] == "measured"}, {"cpu", "cuda"})
-        for n in ("M4", "M3 Max", "H100", "A100", "EPYC 9654", "Graviton4", "Power10", "MI300X", "Wormhole", "Raspberry Pi 5"):
+        for n in ("M4", "M3 Max", "M4 GPU", "M3 Max GPU", "H100", "A100", "EPYC 9654", "Graviton4", "Power10", "MI300X", "Wormhole", "Raspberry Pi 5"):
             self.assertNotIn("measured", [w["state"] for w in depths.look(n)["ways"]], n)
 
 
@@ -46,7 +46,7 @@ class Names(unittest.TestCase):
     DEEPEST = {"EPYC 9654": 2, "EPYC 7763": 1, "Ryzen 9 7950X": 2, "Ryzen 5 7520U": 1, "Zen 3": 3, "Zen 4": 3, "Xeon Platinum 8490H": 2, "Xeon Platinum 8280": 1, "Core i9-14900K": 2, "Core(TM) i7-8700": 1, "Graviton4": 2,
                "Graviton2": 1, "NVIDIA Grace": 3, "SiFive P550": 1, "SiFive P670": 3, "IBM Power10": 1, "IBM z16": 1, "Loongson 3A6000": 1, "Snapdragon 8 Elite": 1, "Cortex-A710": 1, "Cortex-M7": 4, "Raspberry Pi 5": 4,
                "Apple M3": 4, "MacBook Air": 4, "H100": 4, "MI300X": 4, "Wormhole": 4, "Arc B580": None, "Arc A770": None, "TPU v7": None, "Groq LPU": None, "Cerebras WSE-3": None, "Trainium 2": None, "ESP32-S3": None, "iPhone 17": None,
-               "M3 GPU": None, "Hexagon NPU": None, "Intel": 1}
+               "M3 GPU": 4, "Hexagon NPU": None, "Intel": 1}
 
     def test_well_known_names(self):
         for name, deep in self.DEEPEST.items():

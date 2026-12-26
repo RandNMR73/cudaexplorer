@@ -1,0 +1,1217 @@
+{
+ "id": "m3-gpu",
+ "name": "Apple M3 GPU",
+ "maker": "Apple",
+ "kind": "gpu",
+ "page": null,
+ "about": "Measured through Metal, which gives a program a timestamp and no other counter. Cycles come from a loop of known length beside each run. The clock is macOS's own reading, so a rate can be about 1% off: 128.7 multiply-adds a cycle is probably 128.",
+ "units": [
+  {
+   "id": "gpu",
+   "name": "GPU",
+   "parent": null,
+   "count": 1,
+   "about": "Shares the chip's memory with the CPU cores, so nothing has to be copied between them."
+  },
+  {
+   "id": "front",
+   "name": "Dispatch",
+   "parent": "gpu",
+   "count": 1,
+   "about": "Takes command buffers and hands threadgroups to the cores."
+  },
+  {
+   "id": "core",
+   "name": "GPU core",
+   "parent": "gpu",
+   "count": 10,
+   "about": "Runs threads 32 at a time, as SIMD groups."
+  },
+  {
+   "id": "alu",
+   "name": "Arithmetic",
+   "parent": "core",
+   "count": null,
+   "about": "What a core computes with. Apple doesn't publish how it is divided."
+  },
+  {
+   "id": "group",
+   "name": "Threadgroup memory",
+   "parent": "core",
+   "count": null,
+   "about": "Memory the threads of a threadgroup share. A program fills it itself."
+  },
+  {
+   "id": "l1",
+   "name": "First cache",
+   "parent": "core",
+   "count": null,
+   "about": "Its size shows as the first step of the latency curve."
+  },
+  {
+   "id": "l2",
+   "name": "Shared cache",
+   "parent": "gpu",
+   "count": null,
+   "about": "All cores of the GPU share it."
+  },
+  {
+   "id": "memory",
+   "name": "System cache and memory",
+   "parent": "gpu",
+   "count": null,
+   "about": "Shared with the CPU cores and everything else on the chip."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "gpu",
+   "name": "Cores",
+   "value": 10,
+   "unit_of": "cores",
+   "kind": "measured",
+   "source": "ioreg, gpu-core-count",
+   "spread": null,
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Read from Metal, so there is no spread."
+  },
+  {
+   "unit": "gpu",
+   "name": "Architecture's name",
+   "value": "applegpu_g15g",
+   "unit_of": null,
+   "kind": "measured",
+   "source": "Metal's MTLDevice and MTLComputePipelineState, by perf/backends/metal/metal_host.m",
+   "spread": null,
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Read from Metal, so there is no spread."
+  },
+  {
+   "unit": "core",
+   "name": "Threads in a SIMD group",
+   "value": 32,
+   "unit_of": "threads",
+   "kind": "measured",
+   "source": "Metal's MTLDevice and MTLComputePipelineState, by perf/backends/metal/metal_host.m",
+   "spread": null,
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "threadExecutionWidth of every kernel tried here."
+  },
+  {
+   "unit": "core",
+   "name": "Threads in a threadgroup, at most",
+   "value": 1024,
+   "unit_of": "threads",
+   "kind": "measured",
+   "source": "Metal's MTLDevice and MTLComputePipelineState, by perf/backends/metal/metal_host.m",
+   "spread": null,
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "A kernel that needs many registers gets fewer."
+  },
+  {
+   "unit": "group",
+   "name": "Threadgroup memory for a kernel, at most",
+   "value": 32768,
+   "unit_of": "bytes",
+   "kind": "measured",
+   "source": "Metal's MTLDevice and MTLComputePipelineState, by perf/backends/metal/metal_host.m",
+   "spread": null,
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Read from Metal, so there is no spread."
+  },
+  {
+   "unit": "gpu",
+   "name": "Lowest and highest clock",
+   "value": "338 to 1338 MHz",
+   "unit_of": null,
+   "kind": "measured",
+   "source": "ioreg, voltage-states9",
+   "spread": null,
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "13 steps. The table is private to macOS and not documented. macOS raises the clock only while the GPU stays busy."
+  },
+  {
+   "unit": "gpu",
+   "name": "Hardware counters a program can read",
+   "value": "timestamps only",
+   "unit_of": null,
+   "kind": "measured",
+   "source": "MTLDevice.counterSets",
+   "spread": null,
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Metal offers one counter set here, `timestamp`, and only at the edges of a compute pass, not of a dispatch."
+  },
+  {
+   "unit": "alu",
+   "name": "Multiply-adds of 32-bit fractions",
+   "value": 128.681,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    128.598,
+    128.872
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads."
+  },
+  {
+   "unit": "alu",
+   "name": "Multiply-adds of 32-bit fractions: one step after another",
+   "value": 3.04,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    3.03,
+    3.25
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them."
+  },
+  {
+   "unit": "alu",
+   "name": "Multiply-adds of 16-bit fractions",
+   "value": 128.937,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    127.978,
+    128.958
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads."
+  },
+  {
+   "unit": "alu",
+   "name": "Multiply-adds of 16-bit fractions: one step after another",
+   "value": 3.36,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    3.3,
+    3.36
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them."
+  },
+  {
+   "unit": "alu",
+   "name": "32-bit additions and exclusive ors",
+   "value": 120.788,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    120.381,
+    121.98
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads."
+  },
+  {
+   "unit": "alu",
+   "name": "32-bit additions and exclusive ors: one step after another",
+   "value": 5.32,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    5.28,
+    5.53
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 2 of them."
+  },
+  {
+   "unit": "alu",
+   "name": "32-bit multiplications",
+   "value": 43.437,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    43.408,
+    43.584
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 1 int operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "32-bit multiplications: one step after another",
+   "value": 5.96,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    5.96,
+    6.15
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 1 int."
+  },
+  {
+   "unit": "alu",
+   "name": "32-bit divisions",
+   "value": 4.217,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    4.208,
+    4.219
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 1 int operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "32-bit divisions: one step after another",
+   "value": 71.72,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    71.72,
+    72.31
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 1 int."
+  },
+  {
+   "unit": "alu",
+   "name": "Divisions of fractions",
+   "value": 42.476,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    42.434,
+    42.486
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 1 float operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "Divisions of fractions: one step after another",
+   "value": 8.24,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    8.23,
+    8.24
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 1 float."
+  },
+  {
+   "unit": "alu",
+   "name": "Square roots",
+   "value": 42.462,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    42.435,
+    42.465
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 1 float operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "Square roots: one step after another",
+   "value": 8.24,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    8.23,
+    8.46
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 1 float."
+  },
+  {
+   "unit": "alu",
+   "name": "Reciprocal square roots",
+   "value": 42.435,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    42.411,
+    42.547
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 1 float operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "Reciprocal square roots: one step after another",
+   "value": 8.23,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    8.23,
+    8.33
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 1 float."
+  },
+  {
+   "unit": "alu",
+   "name": "Sines",
+   "value": 11.775,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    11.773,
+    11.775
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 1 float operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "Sines: one step after another",
+   "value": 31.53,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    31.42,
+    31.64
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 1 float."
+  },
+  {
+   "unit": "alu",
+   "name": "Exponentials",
+   "value": 56.562,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    56.26,
+    56.827
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 2 float operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "Exponentials: one step after another",
+   "value": 12.25,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    12.2,
+    12.26
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 2 float."
+  },
+  {
+   "unit": "alu",
+   "name": "Powers of two",
+   "value": 62.919,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    62.689,
+    63.171
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 2 float operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "Powers of two: one step after another",
+   "value": 10.2,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    10.19,
+    10.42
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 2 float."
+  },
+  {
+   "unit": "alu",
+   "name": "Logarithms",
+   "value": 42.478,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    42.155,
+    42.544
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 1 float operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "Logarithms: one step after another",
+   "value": 8.56,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    8.56,
+    8.83
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 1 of them and 1 float."
+  },
+  {
+   "unit": "alu",
+   "name": "Conversions between whole numbers and fractions",
+   "value": 36.539,
+   "unit_of": "a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    36.535,
+    36.617
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Lanes that finish one in a cycle, with the GPU full of threads. The time of 1 int operations beside each was taken off."
+  },
+  {
+   "unit": "alu",
+   "name": "Conversions between whole numbers and fractions: one step after another",
+   "value": 13.24,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    13.23,
+    13.47
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One SIMD group alone, each step waiting for the last. A step has 2 of them and 1 int."
+  },
+  {
+   "unit": "alu",
+   "name": "A turn of a loop, beside its counter and comparison",
+   "value": 0.01604,
+   "unit_of": "cycles of a core for one lane",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    0.01603,
+    0.01609
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "A loop with one multiply-add a turn and a fixed number of turns, less those operations at their best."
+  },
+  {
+   "unit": "front",
+   "name": "An empty dispatch of one thread",
+   "value": 1.3333,
+   "unit_of": "microseconds",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    1.2916,
+    1.7083
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "From Metal's GPU start to its GPU end of a command buffer. The clock moves it."
+  },
+  {
+   "unit": "front",
+   "name": "The same, as the program sees it",
+   "value": 133.2,
+   "unit_of": "microseconds",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    131.1,
+    198.8
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "Building the command buffer, handing it over, and waiting until the program knows. How busy the Mac is moves it."
+  },
+  {
+   "unit": "front",
+   "name": "Threads started",
+   "value": 50.4372,
+   "unit_of": "a cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    50.3811,
+    50.5965
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "An empty kernel of 1,048,576 threads in threadgroups of 1024."
+  },
+  {
+   "unit": "front",
+   "name": "Threadgroups of 32 started",
+   "value": 0.9066,
+   "unit_of": "a cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    0.9061,
+    0.9075
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU"
+  },
+  {
+   "unit": "group",
+   "name": "Read",
+   "value": 143.6081,
+   "unit_of": "bytes a core and cycle",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    143.5275,
+    147.1634
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU"
+  },
+  {
+   "unit": "group",
+   "name": "Load latency",
+   "value": 72.136,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    72.1118,
+    72.1717
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One thread, each address coming out of the load before."
+  },
+  {
+   "unit": "l2",
+   "name": "Atomic additions to one place",
+   "value": 0.5005,
+   "unit_of": "a cycle, whole GPU",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    0.4965,
+    0.501
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU"
+  },
+  {
+   "unit": "l2",
+   "name": "Atomic additions, a place for each thread",
+   "value": 47.1668,
+   "unit_of": "a cycle, whole GPU",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    44.7138,
+    47.7396
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU"
+  },
+  {
+   "unit": "l2",
+   "name": "Atomic additions, a cache line for each thread",
+   "value": 6.1368,
+   "unit_of": "a cycle, whole GPU",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    5.9029,
+    6.231
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU"
+  },
+  {
+   "unit": "core",
+   "name": "A threadgroup barrier of 1024 threads",
+   "value": 72.0326,
+   "unit_of": "cycles of a core",
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "spread": [
+    71.9988,
+    72.0354
+   ],
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "What a full core loses to it, not how long a thread waits."
+  },
+  {
+   "unit": "core",
+   "name": "Instruction set",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "Not published, and not measured here",
+   "note": "Apple doesn't publish it, and Metal gives no counter that would show it."
+  },
+  {
+   "unit": "core",
+   "name": "Registers of a thread",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "Not published, and not measured here",
+   "note": "Apple doesn't publish it, and Metal gives no counter that would show it."
+  },
+  {
+   "unit": "core",
+   "name": "SIMD groups a core holds at once",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "Not published, and not measured here",
+   "note": "Apple doesn't publish it, and Metal gives no counter that would show it."
+  },
+  {
+   "unit": "l1",
+   "name": "Ways, and what it drops first",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "Not published, and not measured here",
+   "note": "Apple doesn't publish it, and Metal gives no counter that would show it."
+  },
+  {
+   "unit": "alu",
+   "name": "Pipelines, and which operations run side by side",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "Not published, and not measured here",
+   "note": "Apple doesn't publish it, and Metal gives no counter that would show it."
+  }
+ ],
+ "curves": [
+  {
+   "unit": "memory",
+   "name": "Load latency by size",
+   "x": "bytes",
+   "y": "nanoseconds",
+   "points": [
+    [
+     4096,
+     61.131
+    ],
+    [
+     8192,
+     61.242
+    ],
+    [
+     16384,
+     64.465
+    ],
+    [
+     32768,
+     65.729
+    ],
+    [
+     65536,
+     64.321
+    ],
+    [
+     131072,
+     67.069
+    ],
+    [
+     262144,
+     99.127
+    ],
+    [
+     524288,
+     117.89
+    ],
+    [
+     1048576,
+     164.708
+    ],
+    [
+     2097152,
+     202.469
+    ],
+    [
+     4194304,
+     186.458
+    ],
+    [
+     8388608,
+     180.609
+    ],
+    [
+     16777216,
+     181.703
+    ],
+    [
+     33554432,
+     199.031
+    ],
+    [
+     67108864,
+     207.917
+    ],
+    [
+     134217728,
+     230.812
+    ],
+    [
+     268435456,
+     225.281
+    ]
+   ],
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "One thread follows a random ring with a place every 128 bytes. The clock of the GPU moves the first part of it."
+  },
+  {
+   "unit": "memory",
+   "name": "Load latency by size, in cycles",
+   "x": "bytes",
+   "y": "cycles",
+   "points": [
+    [
+     4096,
+     81.298
+    ],
+    [
+     8192,
+     81.591
+    ],
+    [
+     16384,
+     82.045
+    ],
+    [
+     32768,
+     83.056
+    ],
+    [
+     65536,
+     85.144
+    ],
+    [
+     131072,
+     88.74
+    ],
+    [
+     262144,
+     129.389
+    ],
+    [
+     524288,
+     146.904
+    ],
+    [
+     1048576,
+     218.941
+    ],
+    [
+     2097152,
+     241.086
+    ],
+    [
+     4194304,
+     248.33
+    ],
+    [
+     8388608,
+     240.54
+    ],
+    [
+     16777216,
+     241.183
+    ],
+    [
+     33554432,
+     264.958
+    ],
+    [
+     67108864,
+     259.42
+    ],
+    [
+     134217728,
+     291.709
+    ],
+    [
+     268435456,
+     299.457
+    ]
+   ],
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "The same in the GPU's cycles, counted by a reference loop beside each run."
+  },
+  {
+   "unit": "memory",
+   "name": "Read by all cores, by size",
+   "x": "bytes",
+   "y": "GB/s",
+   "points": [
+    [
+     4096,
+     815.913
+    ],
+    [
+     8192,
+     826.591
+    ],
+    [
+     16384,
+     1014.08
+    ],
+    [
+     32768,
+     784.135
+    ],
+    [
+     65536,
+     647.352
+    ],
+    [
+     131072,
+     714.637
+    ],
+    [
+     262144,
+     831.391
+    ],
+    [
+     524288,
+     1097.147
+    ],
+    [
+     1048576,
+     838.97
+    ],
+    [
+     2097152,
+     692.737
+    ],
+    [
+     4194304,
+     752.975
+    ],
+    [
+     8388608,
+     244.338
+    ],
+    [
+     16777216,
+     108.853
+    ],
+    [
+     33554432,
+     91.691
+    ],
+    [
+     67108864,
+     90.592
+    ],
+    [
+     134217728,
+     89.97
+    ],
+    [
+     268435456,
+     89.884
+    ]
+   ],
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "All cores share one window of this size, 16 bytes a lane and access, neighbouring lanes at neighbouring addresses."
+  },
+  {
+   "unit": "memory",
+   "name": "Written by all cores, by size",
+   "x": "bytes",
+   "y": "GB/s",
+   "points": [
+    [
+     4096,
+     2374.658
+    ],
+    [
+     8192,
+     2371.164
+    ],
+    [
+     16384,
+     2265.276
+    ],
+    [
+     32768,
+     2366.81
+    ],
+    [
+     65536,
+     2353.838
+    ],
+    [
+     131072,
+     2227.68
+    ],
+    [
+     262144,
+     2204.808
+    ],
+    [
+     524288,
+     2206.32
+    ],
+    [
+     1048576,
+     2239.296
+    ],
+    [
+     2097152,
+     2202.546
+    ],
+    [
+     4194304,
+     882.286
+    ],
+    [
+     8388608,
+     243.912
+    ],
+    [
+     16777216,
+     113.276
+    ],
+    [
+     33554432,
+     89.292
+    ],
+    [
+     67108864,
+     91.375
+    ],
+    [
+     134217728,
+     83.484
+    ],
+    [
+     268435456,
+     86.589
+    ]
+   ],
+   "kind": "measured",
+   "source": "python3 perf/backends/metal/metal_facts.py --turn",
+   "when": "2026-12-25",
+   "on": "Apple M3 GPU",
+   "note": "All cores share one window of this size, 16 bytes a lane and access, neighbouring lanes at neighbouring addresses."
+  }
+ ],
+ "memory": [
+  {
+   "id": "group",
+   "name": "Threadgroup memory",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 10,
+    "unit": "cores",
+    "kind": "measured",
+    "source": "ioreg, gpu-core-count",
+    "spread": [
+     10,
+     10
+    ],
+    "when": "2026-12-25",
+    "on": "Apple M3 GPU"
+   },
+   "size": {
+    "value": 32,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "MTLDevice.maxThreadgroupMemoryLength, by perf/backends/metal/metal_host.m"
+   },
+   "latency": {
+    "value": 72.136,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 perf/backends/metal/metal_facts.py --turn",
+    "spread": [
+     72.1118,
+     72.1717
+    ],
+    "when": "2026-12-25",
+    "on": "Apple M3 GPU"
+   },
+   "about": "What a kernel can ask for. Whether a core holds more isn't known."
+  },
+  {
+   "id": "l1",
+   "name": "First cache",
+   "kind": "cache",
+   "next": "l2",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "size": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Between 128 and 256 KB by the latency curve, for one thread alone; not narrowed further"
+   },
+   "line": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "latency": {
+    "value": 82.6,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 perf/backends/metal/metal_facts.py --turn",
+    "spread": [
+     81.298,
+     88.74
+    ],
+    "when": "2026-12-25",
+    "on": "Apple M3 GPU"
+   },
+   "about": "One thread's loads take the same time up to a ring of 128 KB and clearly longer from 256 KB on."
+  },
+  {
+   "id": "l2",
+   "name": "Shared cache",
+   "kind": "cache",
+   "next": "memory",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "size": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Between 4 and 8 MB by the bandwidth curve, together with whatever cache lies behind it; not narrowed further"
+   },
+   "line": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Not published, and not measured here"
+   },
+   "latency": {
+    "value": 241.086,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 perf/backends/metal/metal_facts.py --turn",
+    "spread": [
+     218.941,
+     248.33
+    ],
+    "when": "2026-12-25",
+    "on": "Apple M3 GPU"
+   },
+   "about": "All cores read a window of 4 MB as fast as one of 4 KB, and one of 8 MB three times slower."
+  },
+  {
+   "id": "memory",
+   "name": "System cache and memory",
+   "kind": "main",
+   "next": null,
+   "latency": {
+    "value": 291.709,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "python3 perf/backends/metal/metal_facts.py --turn",
+    "spread": [
+     259.42,
+     299.457
+    ],
+    "when": "2026-12-25",
+    "on": "Apple M3 GPU"
+   },
+   "about": "Shared with the CPU cores. Where the system cache ends doesn't show in these curves."
+  }
+ ]
+}

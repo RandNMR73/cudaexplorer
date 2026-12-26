@@ -23,6 +23,7 @@ From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it p
 Any Linux machine, whatever its processor: [PERF_LINUX.md](PERF_LINUX.md). A file from another tool: [PERF_TRACE.md](PERF_TRACE.md). A chip nobody here has:
 [PERF_MODEL.md](PERF_MODEL.md). Whole programs on this Mac, with every overhead by name: [PERF_WHOLE.md](PERF_WHOLE.md). `hardware` lists the languages that were tried. For a program that macOS
 protects, such as `/bin/sh`, there are only totals.
+The GPU of this Mac, for `.metal` files and programs that use Metal: [PERF_METAL.md](PERF_METAL.md).
 
 The first line is the answer. Below it: the cost and how far it is from the least possible, the causes as shares of the time with what is
 unexplained, the costliest lines, the units when there is more than one, what to try with its predicted range, and what to keep in mind.
