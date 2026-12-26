@@ -115,6 +115,9 @@ class Facts(unittest.TestCase):
         self.assertEqual((len(got["memory"]), "size" in got["memory"][0], got["pipeline"]), (1, False, []))
         self.assertEqual([x["id"] for x in book.part(TOY, words="joined")["pipeline"]], ["fuse"])
 
+    def test_one_of_a_unit(self):
+        self.assertEqual([cli.amount({"value": 1, "unit_of": u}) for u in ("us", "ns", "cycles", "bytes a cycle", "ways")], ["1 us", "1 ns", "1 cycle", "1 bytes a cycle", "1 way"])
+
     def test_levels_and_parts_ready_to_show(self):
         got = {s["id"]: s for s in book.sections(TOY)}
         self.assertEqual(list(got), ["+memory", "+pipeline:big", "+pipeline:small", "+work:big"])
@@ -174,8 +177,11 @@ class Facts(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_the_page_has_the_same_rule_for_another_chip(self):
-        rule = next(x for x in (ROOT / "cpu/web/shell.js").read_text().splitlines() if "const elsewhere = " in x)
-        cases = [({}, "Toy One"), ({"on": "Toy One"}, "Toy One"), ({"on": "the toy one, warm"}, "Toy One"), ({"on": "Toy Two, same core"}, "Toy One"), ({"on": None}, "Toy One")]
+        rule = "\n".join(x for x in (ROOT / "cpu/web/shell.js").read_text().splitlines() if "const elsewhere = " in x or "const isChip = " in x)
+        cases = [({}, "Toy One"), ({"on": "Toy One"}, "Toy One"), ({"on": "the toy one, warm"}, "Toy One"), ({"on": "Toy Two, same core"}, "Toy One"), ({"on": None}, "Toy One"),
+                 ({"on": "Toy One Pro"}, "Toy One"), ({"on": "Toy One 80GB"}, "Toy One"), ({"on": "Toy One4"}, "Toy One"), ({"on": "MyToy One"}, "Toy One"),
+                 ({"on": "Toy One in this Mac"}, "Toy One"), ({"on": "Toy One (warm)"}, "Toy One")]
+        self.assertEqual([bool(book.elsewhere(f, n)) for f, n in cases], [False, False, False, True, False, True, True, True, True, False, False])
         r = subprocess.run(["node", "-e", rule + f"console.log(JSON.stringify({json.dumps(cases)}.map(([f, n]) => [elsewhere(f, n), elsewhere(f, n, true)])))"], capture_output=True, text=True)
         self.assertEqual(json.loads(r.stdout), [[book.elsewhere(f, n), book.elsewhere(f, n, True)] for f, n in cases], r.stderr)
 
