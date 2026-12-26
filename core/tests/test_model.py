@@ -233,6 +233,16 @@ class Rules(unittest.TestCase):
         self.assertAlmostEqual(cycles(ring, {}, feeds("address")), 3, 1)               # the load starts beside its add
         self.assertAlmostEqual(cycles(ring, {}, feeds("data")), 4, 1)                  # what it reads is an address
 
+    def test_a_branch_that_changes_its_way(self):
+        """Fetching rests as long as the rule says, unless something else takes longer anyway."""
+        chip = {**TOY, "pipeline": [*TOY["pipeline"], part("a_change", "rule", "front", latency=1, size=10)]}
+        slow = [op("mul", "x0", "x0"), JUMP]
+        for prog, steady, turned in (([JUMP], 1, 2), (slow, 3, 3)):
+            late = [*prog[:-1], {**JUMP, "turned": True}]
+            self.assertAlmostEqual(model.run(chip, "a", prog, 200)["cycles"], steady, 1)
+            self.assertAlmostEqual(model.run(chip, "a", late, 200)["cycles"], turned, 1)
+            self.assertAlmostEqual(model.run(TOY, "a", late, 200)["cycles"], steady, 1)            # a chip without the rule
+
     def test_life(self):
         got = go([op("int", "x9", "x1"), op("mul", "x1", "x2"), op("int", "x2", "x3")], 30, keep=(0, 1))
         a, b, c = got["life"]

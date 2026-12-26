@@ -447,6 +447,44 @@ def _(period):
     return straight([(16, "ldrb w5, [x1, x8]; add x8, x8, #1; and x8, x8, x26; cbnz w5, 1f; add x9, x9, #1; 1:")], memory=1 << 20, kind=2, arg=period, each=16)
 
 
+LONG = [x for i in range(8, 21) for x in ((1 << i,) if i in (8, 9, 10, 11, 20) else (1 << i, 3 << i - 1))]
+FOLLOW = "ldrb w5, [x1, x8]; add x8, x8, #1; and x8, x8, x26; cbnz w5, 1f; add x9, x9, #1; 1:"
+
+
+def follows(branches):
+    """Outcomes read from memory, over and over: `branches` copies of one branch take them in turn. Enough cycles that the longest pattern comes round several times in each sample."""
+    def make(period):
+        return straight([(branches, FOLLOW)], memory=1 << 21, kind=2, arg=period, each=branches)
+    return make
+
+
+for _n in (1, 16, 256):
+    experiment(f"learn_{_n}", f"Random outcomes that come again and again, taken in turn by {_n} branch{'es' * (_n > 1)}", xs=LONG, find="table", x="outcomes until they repeat", y="cycles a turn", cycles=50_000_000, rounds=3, samples=3)(follows(_n))
+
+
+def recalled(filler):
+    """A branch on a random bit that never comes again, `n` other branches, and a second branch on the same bit. As long as the predictor still sees the first one's way, only the first is guessed wrong."""
+    def make(n):
+        turn = [(1, "madd x9, x9, x10, x11; lsr x5, x9, #63; cbnz x5, 1f; nop; 1:"), (n, filler), (1, "cbnz x5, 1f; nop; 1:")]
+        return straight([*turn, (1, "str x9, [x1]")], setup=DICE, each=1)
+    return make
+
+
+def turning(flip, kind=5):
+    """One branch that goes the other way every `flip` turns (0: never). Whichever way it goes, a turn makes one jump and runs nearly the same instructions, and the longest chain takes 1 cycle."""
+    top = "2: subs x7, x7, #1; b.eq 4f; 3: ldrb w5, [x1, x8]; and x8, x7, x26; cbz w5, 2b; add x9, x9, #1; b 2b; 4:"
+    return straight([(1, "mov x7, #4096; b 3f; " + top)], memory=4096, kind=kind, arg=flip, each=4096)
+
+
+FLIPS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 24, 32, 48, 64, 128, 256]
+experiment("turning", "A branch that is guessed right and goes the other way every so often", xs=FLIPS, find="table", x="turns between two changes, 0 for never", y="cycles a turn", cycles=4_000_000, rounds=3, samples=5)(turning)
+experiment("turning_random", "The same branch with random outcomes that come again and again", xs=[16, 32, 64, 128, 256, 512, 1024, 2048, 4096], find="table", x="outcomes until they repeat", y="cycles a turn", cycles=20_000_000, rounds=3, samples=5)(
+    lambda period: turning(period, 2))
+
+
+FAR = [0, 4, 8, 16, 24, 32, 48, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 640, 768, 1024, 1280, 1536, 2048, 3072]
+
+
 @experiment("always", "The same branch, always one way", xs=[0, 1], find="table", x="taken", y="cycles a turn", cycles=3_000_000)
 def _(taken):
     return straight([(16, "ldrb w5, [x1, x8]; add x8, x8, #1; and x8, x8, x26; cbnz w5, 1f; add x9, x9, #1; 1:")], memory=1 << 20, kind=4 if taken else 0, each=16)
@@ -551,6 +589,24 @@ def _(x):
 
 GUESS = [f"{w}, {k} adds" for w in ("random", "steady") for k in (0, 2, 4, 8, 16, 32)]
 DICE = "mov x10, #0x4c95; movk x10, #0xf42d, lsl #16; movk x10, #0x4c95, lsl #32; movk x10, #0x5851, lsl #48; mov x12, #0; ldr x9, [x1]"      # Knuth's generator; it goes on where the last call ended, so that nothing repeats
+
+
+experiment("far_taken", "A branch that goes the way of an earlier one, by how many jumps lie between", xs=FAR, find="table", x="jumps between", y="cycles a turn", cycles=2_000_000, rounds=3, samples=5)(recalled("b 1f; 1:"))
+experiment("far_passed", "The same, with branches that don't jump between", xs=FAR, find="table", x="branches between", y="cycles a turn", cycles=2_000_000, rounds=3, samples=5)(recalled("cbnz x12, 1f; 1:"))
+experiment("far_steady", "The same with nothing random, for what the jumps cost by themselves", xs=FAR, find="table", x="jumps between", y="cycles a turn", cycles=2_000_000, rounds=3, samples=5)(
+    lambda n: straight([(1, "madd x9, x9, x10, x11; lsr x5, x12, #63; cbnz x5, 1f; nop; 1:"), (n, "b 1f; 1:"), (1, "cbnz x5, 1f; nop; 1:"), (1, "str x9, [x1]")], setup=DICE, each=1))
+
+
+def seen_from(x):
+    """The random case and the steady one, by turns, so that what else goes on meets both."""
+    how, n = x.split(", ")
+    if how == "random":
+        return recalled("b 1f; 1:")(int(n))
+    return straight([(1, "madd x9, x9, x10, x11; lsr x5, x12, #63; cbnz x5, 1f; nop; 1:"), (int(n), "b 1f; 1:"), (1, "cbnz x5, 1f; nop; 1:"), (1, "str x9, [x1]")], setup=DICE, each=1)
+
+
+experiment("far_near", "The same, close to where it stops being seen", xs={"P": [f"{how}, {n}" for n in range(88, 141, 4) for how in ("random", "steady")], "E": [f"{how}, {n}" for n in range(40, 85, 4) for how in ("random", "steady")]},
+           find="table", x="jumps between", y="cycles a turn", cycles=6_000_000, rounds=4, samples=5)(seen_from)
 
 
 def guessed(x, more=""):

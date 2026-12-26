@@ -1,0 +1,1329 @@
+{
+ "id": "granite-rapids",
+ "name": "Intel Granite Rapids",
+ "maker": "Intel",
+ "kind": "cpu",
+ "page": "/cpu/",
+ "about": "A server chip from 2024, sold as Xeon 6 with P-cores, with Redwood Cove cores. Nothing here was measured on this Mac: each number says who published it. Several were measured on Meteor Lake, a laptop chip with the same core and AVX-512 switched off, and say so beside the number. LLVM 23.1.8 has no timing table for this chip and uses Sapphire Rapids', so cycles that come from llvm-mca describe that chip's ports. No number here is taken from that table.",
+ "isa": "x86",
+ "units": [
+  {
+   "id": "core",
+   "name": "Core",
+   "parent": null,
+   "count": null,
+   "about": "One core. How many there are depends on the chip that is sold."
+  }
+ ],
+ "facts": [],
+ "curves": [],
+ "memory": [
+  {
+   "id": "l1i",
+   "name": "First instruction cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Code, one for each core.",
+   "holds": "instructions",
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "sets": {
+    "value": 64,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "By Chips and Cheese."
+   }
+  },
+  {
+   "id": "itlb",
+   "name": "First instruction TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where pages of code are.",
+   "holds": "instructions",
+   "size": {
+    "value": 256,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h. jia.je measured the same."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h."
+   },
+   "ways": {
+    "value": 8,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h."
+   }
+  },
+  {
+   "id": "dtlb",
+   "name": "First data TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "about": "Where the pages loaded from last are.",
+   "size": {
+    "value": 96,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h. For loads. Stores have one of their own with 16. jia.je measured 96 too."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h."
+   },
+   "ways": {
+    "value": 6,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h."
+   }
+  },
+  {
+   "id": "tlb2",
+   "name": "Second TLB",
+   "kind": "tlb",
+   "next": null,
+   "about": "A larger one behind them, for code and data.",
+   "size": {
+    "value": 2048,
+    "unit": "pages",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h. Two halves of 1,024: the first also holds pages of 2 MB, the second pages of 1 GB."
+   },
+   "line": {
+    "value": 4,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 18h. 8 in each half."
+   },
+   "latency": {
+    "value": 7,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+    "note": "By jia.je. On top of the first. Measured on this chip."
+   }
+  },
+  {
+   "id": "l1d",
+   "name": "First data cache",
+   "kind": "cache",
+   "next": "l2",
+   "about": "Data, one for each core.",
+   "size": {
+    "value": 48,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "ways": {
+    "value": 12,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "sets": {
+    "value": 64,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "By Chips and Cheese."
+   },
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "By Chips and Cheese. jia.je says 5 cycles: https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md"
+   },
+   "bandwidth": {
+    "value": 128,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "By Chips and Cheese. Read: two loads of 512 bits. 64 written."
+   },
+   "misses_in_flight": {
+    "value": 16,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "on": "Meteor Lake, same Redwood Cove core",
+    "note": "By Chips and Cheese."
+   }
+  },
+  {
+   "id": "l2",
+   "name": "Second cache",
+   "kind": "cache",
+   "next": "l3",
+   "about": "Code and data, one for each core.",
+   "size": {
+    "value": 2,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "ways": {
+    "value": 16,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "sets": {
+    "value": 2048,
+    "unit": "",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "shared_by": {
+    "value": 1,
+    "unit": "core",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "By Chips and Cheese."
+   },
+   "latency": {
+    "value": 16,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "By Chips and Cheese. jia.je says 16 cycles: https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md"
+   },
+   "misses_in_flight": {
+    "value": 64,
+    "unit": "lines",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "48 in the core before it.",
+    "on": "the core in general"
+   }
+  },
+  {
+   "id": "l3",
+   "name": "Third cache",
+   "kind": "cache",
+   "next": "ram",
+   "about": "Shared by the cores of one die, or of the whole chip, as it is set up.",
+   "size": {
+    "value": 160,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "By Chips and Cheese. What one core reaches on their Xeon 6985P-C, set up as three parts, which is Intel's default. The chip has 480 MB. The chip whose CPUID answers are used here has 144 MB in 16 ways."
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06D1_GraniteRapids_03_CPUID.txt",
+    "note": "By InstLatx64. From what the chip answers to CPUID leaf 4."
+   },
+   "latency": {
+    "value": 130,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "By Chips and Cheese. About, or 33 ns, within one of three parts. Another die's takes 24 ns more."
+   }
+  },
+  {
+   "id": "ram",
+   "name": "Memory",
+   "kind": "main",
+   "next": null,
+   "about": "DDR5. Its speed belongs to the machine and not to the core.",
+   "latency": {
+    "value": null,
+    "unit": "ns",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "note": "Chips and Cheese show it only in a picture. Their text says that it is above the 125.6 ns of the AMD server beside it."
+   }
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "guess",
+   "stage": "front",
+   "name": "Branch predictor",
+   "kind_of": "predictor",
+   "about": "Says which way a branch will go before it is worked out.",
+   "takes": [
+    "jump"
+   ],
+   "latency": {
+    "value": null,
+    "unit": "cycles lost by a wrong guess",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "Intel's manual says only that it is less than Golden Cove's on average."
+   }
+  },
+  {
+   "id": "btb1",
+   "stage": "front",
+   "name": "First branch target buffer",
+   "kind_of": "table",
+   "about": "Remembers where the jumps used last go to.",
+   "size": {
+    "value": 128,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "btb2",
+   "stage": "front",
+   "name": "Main branch target buffer",
+   "kind_of": "table",
+   "about": "A larger and slower one behind it.",
+   "size": {
+    "value": 12288,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "Given as 12K. One thread alone reached only half of it.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "returns",
+   "stage": "front",
+   "name": "Return stack",
+   "kind_of": "table",
+   "about": "Remembers where each call came from.",
+   "size": {
+    "value": 20,
+    "unit": "calls",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/lion-cove-intels-p-core-roars",
+    "by": "Chips and Cheese",
+    "on": "the core in general"
+   }
+  },
+  {
+   "id": "opcache",
+   "stage": "front",
+   "name": "Micro-op cache",
+   "kind_of": "table",
+   "about": "Keeps instructions that are already decoded.",
+   "size": {
+    "value": 4096,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "next": [
+    "loop"
+   ]
+  },
+  {
+   "id": "fetch",
+   "stage": "front",
+   "name": "Fetch",
+   "kind_of": "table",
+   "about": "Reads bytes of code from the first cache.",
+   "width": {
+    "value": 32,
+    "unit": "bytes a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "next": [
+    "decode"
+   ]
+  },
+  {
+   "id": "decode",
+   "stage": "front",
+   "name": "Decoders",
+   "kind_of": "table",
+   "about": "Turn bytes into micro-ops when the micro-op cache doesn't have them.",
+   "width": {
+    "value": 6,
+    "unit": "instructions a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/lion-cove-intels-p-core-roars",
+    "by": "Chips and Cheese",
+    "on": "the core in general"
+   },
+   "next": [
+    "loop"
+   ],
+   "note": "Not a limit for a loop that fits the micro-op cache, so the model leaves it out."
+  },
+  {
+   "id": "loop",
+   "stage": "front",
+   "name": "Micro-op queue",
+   "kind_of": "table",
+   "about": "Holds decoded work, and plays a short loop again without fetching it.",
+   "size": {
+    "value": 192,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "With one thread on the core. Two threads get 96 each.",
+    "on": "the core in general",
+    "others": [
+     {
+      "value": 191,
+      "unit": "micro-ops",
+      "kind": "documented",
+      "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+      "by": "jia.je",
+      "note": "The longest loop it played again."
+     }
+    ]
+   },
+   "next": [
+    "rename"
+   ]
+  },
+  {
+   "id": "joins",
+   "stage": "front",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "about": "Two instructions that go on as one. These two kinds are new in this core.",
+   "cases": [
+    {
+     "text": "mov rax, rbx + add rax, rcx",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+     "note": "Only out of the micro-op cache."
+    },
+    {
+     "text": "mov rax, [rbx] + add rax, rcx",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+     "note": "Only out of the micro-op cache."
+    }
+   ]
+  },
+  {
+   "id": "rename",
+   "stage": "middle",
+   "name": "Allocate",
+   "kind_of": "width",
+   "about": "Gives each micro-op its place and its registers.",
+   "width": {
+    "value": 6,
+    "unit": "micro-ops a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/lion-cove-intels-p-core-roars",
+    "by": "Chips and Cheese",
+    "on": "the core in general",
+    "others": [
+     {
+      "value": 6,
+      "unit": "instructions a cycle",
+      "kind": "documented",
+      "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+      "by": "jia.je",
+      "note": "Measured on this chip, with instructions that do nothing."
+     }
+    ]
+   },
+   "next": [
+    "rob"
+   ]
+  },
+  {
+   "id": "moves",
+   "stage": "middle",
+   "name": "Zeros and moves removed",
+   "kind_of": "rule",
+   "about": "Some instructions need no unit.",
+   "takes": [
+    "zero"
+   ],
+   "width": {
+    "value": 5.5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.183 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "cases": [
+    {
+     "text": "xor rax, rax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+     "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    },
+    {
+     "text": "vmovdqa ymm0, ymm1",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+     "note": "Measured on Meteor Lake, the laptop chip with the same core."
+    },
+    {
+     "text": "mov rax, rax",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+     "note": "Measured on Meteor Lake, the laptop chip with the same core. It took a cycle."
+    }
+   ]
+  },
+  {
+   "id": "rob",
+   "stage": "middle",
+   "name": "Reorder buffer",
+   "kind_of": "queue",
+   "about": "Holds every micro-op until all before it are done.",
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 512,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+    "by": "jia.je",
+    "note": "Measured on this chip."
+   },
+   "next": [
+    "retire"
+   ]
+  },
+  {
+   "id": "regs_int",
+   "stage": "middle",
+   "name": "Whole-number registers",
+   "kind_of": "queue",
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "mul",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+   },
+   "next": [
+    "wait_int"
+   ]
+  },
+  {
+   "id": "regs_fp",
+   "stage": "middle",
+   "name": "Vector registers",
+   "kind_of": "queue",
+   "about": "The same for vectors and floating point.",
+   "takes": [
+    "fp",
+    "fdiv",
+    "simd",
+    "fadd"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "fp",
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+   },
+   "next": [
+    "wait_int"
+   ]
+  },
+  {
+   "id": "regs_mask",
+   "stage": "middle",
+   "name": "Mask registers",
+   "kind_of": "queue",
+   "about": "The same for AVX-512's masks.",
+   "takes": [
+    "mask"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "mask",
+   "size": {
+    "value": null,
+    "unit": "registers",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+   },
+   "next": [
+    "wait_int"
+   ]
+  },
+  {
+   "id": "wait_int",
+   "stage": "back",
+   "name": "Scheduler for work",
+   "kind_of": "queue",
+   "about": "Where whole-number and vector work wait for their inputs, all in one.",
+   "takes": [
+    "int",
+    "flags",
+    "mul",
+    "div",
+    "branch",
+    "jump",
+    "bits",
+    "shift",
+    "mask",
+    "fadd",
+    "fp",
+    "fdiv",
+    "simd"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 96,
+    "unit": "micro-ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
+    "by": "Chips and Cheese",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "next": [
+    "alu",
+    "fma",
+    "vec"
+   ]
+  },
+  {
+   "id": "wait_mem",
+   "stage": "back",
+   "name": "Schedulers for memory",
+   "kind_of": "queue",
+   "about": "Where loads and stores wait.",
+   "takes": [
+    "load",
+    "store"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": null,
+    "unit": "micro-ops",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+   },
+   "next": [
+    "ld",
+    "st"
+   ]
+  },
+  {
+   "id": "loads",
+   "stage": "back",
+   "name": "Load queue",
+   "kind_of": "queue",
+   "about": "Loads until they are final.",
+   "takes": [
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": null,
+    "unit": "loads",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+   }
+  },
+  {
+   "id": "stores",
+   "stage": "back",
+   "name": "Store queue",
+   "kind_of": "queue",
+   "about": "Stores until they reach the cache.",
+   "takes": [
+    "store"
+   ],
+   "held": [
+    "renamed",
+    "written"
+   ],
+   "size": {
+    "value": null,
+    "unit": "stores",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+   }
+  },
+  {
+   "id": "alu",
+   "stage": "back",
+   "name": "Whole-number units",
+   "kind_of": "unit",
+   "about": "Add, logic, compare, shift, multiply, divide and branches.",
+   "takes": [
+    "int",
+    "flags",
+    "mul",
+    "div",
+    "branch",
+    "jump",
+    "bits",
+    "shift"
+   ],
+   "count": {
+    "value": 5,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://en.wikipedia.org/wiki/Lion_Cove",
+    "by": "Wikipedia",
+    "on": "the core in general",
+    "others": [
+     {
+      "value": 6,
+      "unit": "ports",
+      "kind": "documented",
+      "source": "https://chipsandcheese.com/p/amds-strix-point-zen-5-hits-mobile",
+      "by": "Chips and Cheese",
+      "note": "Ports the scheduler feeds, not adders.",
+      "on": "Meteor Lake, same Redwood Cove core"
+     }
+    ]
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.200 cycles each: five a cycle on five units.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "note": "Vector work uses some of the same ports. Which ones isn't on the pages read for this file."
+  },
+  {
+   "id": "fma",
+   "stage": "back",
+   "name": "Vector multiply units",
+   "kind_of": "unit",
+   "about": "Floating-point multiply, and multiply-and-add.",
+   "takes": [
+    "fp"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/a-look-into-intel-xeon-6s-memory",
+    "by": "Chips and Cheese",
+    "note": "Of 512 bits."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.500 cycles each, with 256 bits: two a cycle on two units.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "vec",
+   "stage": "back",
+   "name": "Vector units",
+   "kind_of": "unit",
+   "about": "Floating-point add and divide, whole-number vectors and masks.",
+   "takes": [
+    "simd",
+    "fadd",
+    "fdiv",
+    "mask"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "units",
+    "kind": "documented",
+    "source": "https://en.wikipedia.org/wiki/Lion_Cove",
+    "by": "Wikipedia",
+    "note": "It doesn't say how many work on 512 bits.",
+    "on": "the core in general"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.334 cycles each for whole-number vectors of 256 bits: three a cycle on three units. Two floating-point adds a cycle on all of them.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "ld",
+   "stage": "back",
+   "name": "Load ports",
+   "kind_of": "unit",
+   "about": "Loads.",
+   "takes": [
+    "load"
+   ],
+   "count": {
+    "value": 3,
+    "unit": "loads a cycle",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+    "by": "jia.je",
+    "note": "Measured on this chip, up to 256 bits. Two of 512 bits."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.333 cycles each: three a cycle on three ports.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "st",
+   "stage": "back",
+   "name": "Store ports",
+   "kind_of": "unit",
+   "about": "Stores.",
+   "takes": [
+    "store"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "stores a cycle",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+    "by": "jia.je",
+    "note": "Measured on this chip, up to 256 bits. One of 512 bits."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.500 cycles each: two a cycle on two ports.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "retire",
+   "stage": "end",
+   "name": "Retire",
+   "kind_of": "width",
+   "about": "Makes results final, in program order.",
+   "takes": [
+    "all"
+   ],
+   "width": {
+    "value": null,
+    "unit": "micro-ops a cycle",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Sapphire Rapids' number isn't put in its place."
+   }
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "name": "Add, logic",
+   "example": "add rax, rbx",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.200 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "shift",
+   "name": "Shift",
+   "example": "shl rax, 3",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.499 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "flags",
+   "name": "Compare",
+   "example": "cmp rax, rbx",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "note": "A compare leaves only flags, so InstLatx64 couldn't measure it."
+   },
+   "rate": {
+    "value": 5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.199 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "mul",
+   "name": "Multiply",
+   "example": "imul rax, rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "As 2.99.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 1.001 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "div",
+   "name": "Divide",
+   "example": "div rbx",
+   "latency": {
+    "value": 18,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "128 bits by 64. Depends on the numbers divided.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 0.1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 10.006 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "bits",
+   "name": "Count bits",
+   "example": "popcnt rax, rbx",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 1.001 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "branch",
+   "name": "Branch",
+   "example": "jne loop",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+   },
+   "rate": {
+    "value": null,
+    "unit": "a cycle",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+   }
+  },
+  {
+   "id": "jump",
+   "name": "Jump taken",
+   "example": "jmp loop",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/intels-redwood-cove-baby-steps-are-still-steps",
+    "by": "Chips and Cheese",
+    "note": "For up to 128 jumps. Two a cycle in loops of up to 32.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "load",
+   "name": "Load",
+   "example": "mov rax, [rbx]",
+   "latency": {
+    "value": 5,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+    "by": "jia.je",
+    "note": "From the first cache. Measured on this chip."
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+    "by": "jia.je",
+    "note": "Measured on this chip, up to 256 bits."
+   }
+  },
+  {
+   "id": "store",
+   "name": "Store",
+   "example": "mov [rbx], rax",
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/04/23/intel-redwood-cove/index.md",
+    "by": "jia.je",
+    "note": "Measured on this chip."
+   }
+  },
+  {
+   "id": "fp",
+   "name": "Multiply and add",
+   "example": "vfmadd231ps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.500 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "fmul",
+   "name": "Floating-point multiply",
+   "example": "vmulps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "One less than the core before it.",
+    "on": "the core in general"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.500 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "fadd",
+   "name": "Floating-point add",
+   "example": "vaddps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.500 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "fdiv",
+   "name": "Floating-point divide",
+   "example": "vdivps ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 11,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Depends on the numbers divided.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 0.2,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 5.003 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "simd",
+   "name": "Whole-number vectors",
+   "example": "vpaddd ymm0, ymm1, ymm2",
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 3,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.334 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  },
+  {
+   "id": "mask",
+   "name": "Mask",
+   "example": "kandw k1, k2, k3",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+   },
+   "rate": {
+    "value": null,
+    "unit": "a cycle",
+    "kind": "unknown",
+    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
+    "note": "None of the pages read for this file gives it. Meteor Lake can't show masks: AVX-512 is switched off there."
+   }
+  },
+  {
+   "id": "zero",
+   "name": "Zero",
+   "example": "xor rax, rax",
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "As 0.18, the time to get through allocation.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   },
+   "rate": {
+    "value": 5.5,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel00A06A4_MeteorLake_10_BC_InstLatX64.txt",
+    "by": "InstLatx64, who measured it",
+    "note": "Worked out from 0.183 cycles each.",
+    "on": "Meteor Lake, same Redwood Cove core"
+   }
+  }
+ ]
+}

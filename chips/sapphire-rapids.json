@@ -101,7 +101,8 @@
     "unit": "pages",
     "kind": "documented",
     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "By Intel, in its optimization manual, page 2-15, for Golden Cove, the core this chip has. The chip itself says 64 (CPUID leaf 18h, in InstLatx64's dumps), and so does the desktop chip with that core, so the two sources disagree. jia.je's timings find 96 on the next core. For loads. Stores have one of their own with 16."
+    "note": "By Intel, in its optimization manual, page 2-15, for Golden Cove, the core this chip has. The chip itself says 64 (CPUID leaf 18h, in InstLatx64's dumps), and so does the desktop chip with that core, so the two sources disagree. jia.je's timings find 96 on the next core. For loads. Stores have one of their own with 16.",
+    "on": "the core in general"
    },
    "line": {
     "value": 4,
@@ -311,7 +312,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
-    "note": "By Chips and Cheese. They measured a chip with 56 cores, which has a larger third cache than this one. On a cloud machine at 3 GHz it was 88."
+    "note": "By Chips and Cheese. That model has a larger third cache than this one. On a cloud machine at 3 GHz it was 88.",
+    "on": "a model with 56 cores"
    }
   },
   {
@@ -325,7 +327,8 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
-    "note": "By Chips and Cheese. They measured a chip with 56 cores."
+    "on": "a model with 56 cores",
+    "note": "By Chips and Cheese."
    }
   }
  ],
@@ -359,14 +362,16 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/popping-the-hood-on-golden-cove",
     "by": "Chips and Cheese",
-    "note": "Given as 4K."
+    "note": "Given as 4K.",
+    "on": "desktop Golden Cove, same core"
    },
    "width": {
     "value": 8,
     "unit": "micro-ops a cycle",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/popping-the-hood-on-golden-cove",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "desktop Golden Cove, same core"
    },
    "next": [
     "rename"
@@ -383,7 +388,8 @@
     "unit": "bytes a cycle",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/popping-the-hood-on-golden-cove",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "desktop Golden Cove, same core"
    },
    "next": [
     "decode"
@@ -400,7 +406,8 @@
     "unit": "instructions a cycle",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/popping-the-hood-on-golden-cove",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "desktop Golden Cove, same core"
    },
    "next": [
     "rename"
@@ -418,7 +425,8 @@
     "unit": "micro-ops",
     "kind": "documented",
     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "By Intel, page 2-12: the queue in front of allocation, which loops are replayed from, with one thread on the core. With two, each has 72. LLVM's table gives 72 for one thread."
+    "note": "By Intel, page 2-12: the queue in front of allocation, which loops are replayed from, with one thread on the core. With two, each has 72. LLVM's table gives 72 for one thread.",
+    "on": "the core in general"
    },
    "next": [
     "rename"
@@ -487,7 +495,8 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Golden_Cove",
     "by": "Wikipedia",
-    "note": "All there are, given for the desktop core. Chips and Cheese found slightly fewer here, and only some hold 512 bits."
+    "note": "All there are. Chips and Cheese found slightly fewer here, and only some hold 512 bits.",
+    "on": "desktop Golden Cove, same core"
    },
    "next": [
     "wait_int"
@@ -627,7 +636,8 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Golden_Cove",
     "by": "Wikipedia",
-    "note": "It credits Chips and Cheese, who measured it. They say Intel claims 240 for this chip, and that it isn't clear what is counted."
+    "note": "It credits Chips and Cheese, who measured it. They say Intel claims 240 for this chip, and that it isn't clear what is counted.",
+    "on": "desktop Golden Cove, same core"
    }
   },
   {
@@ -649,7 +659,7 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Golden_Cove",
     "by": "Wikipedia",
-    "note": "Given for the desktop core."
+    "on": "desktop Golden Cove, same core"
    }
   },
   {
@@ -885,7 +895,8 @@
     "unit": "micro-ops a cycle",
     "kind": "documented",
     "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "By Intel, page 2-12."
+    "note": "By Intel, page 2-12.",
+    "on": "the core in general"
    }
   }
  ],

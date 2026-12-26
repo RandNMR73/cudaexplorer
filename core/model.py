@@ -99,7 +99,7 @@ def parts(chip, core):
             if isinstance(w.get(k), dict) and w[k].get("weak"):
                 left.append(f"{w.get('name', w['id'])}: its {k} is from a weak source.")
     end = next((_value(p, "width") for p in mine if p["kind_of"] == "width" and p["stage"] == "end" and _value(p, "width") and not p["width"].get("least")), None)
-    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "whole": bool(narrow.get("whole")), "jumps": _value(narrow, "jumps"), "queues": queues, "gates": gates, "units": units, "work": work, "left": left, "jump": jump, "wrong": _value(wrong, "latency") if wrong else None, "end": end,
+    return {"width": int(_value(narrow, "width")), "narrow": narrow["id"], "whole": bool(narrow.get("whole")), "jumps": _value(narrow, "jumps"), "queues": queues, "gates": gates, "units": units, "work": work, "left": left, "jump": jump, "change": next((int(_value(p, "latency")) for p in mine if p["kind_of"] == "rule" and p["id"].endswith("_change") and _value(p, "latency")), 0), "wrong": _value(wrong, "latency") if wrong else None, "end": end,
             "fetch": fetch, "line": _value(line, "size", 4 * int(fetch)) if fetch else None}
 
 
@@ -126,6 +126,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
        "removed"  takes a slot and never a unit.          "joined"   goes with the one before and takes nothing of its own
        "place"    (what, first byte, bytes) of a load or store, "moves" how far it goes each turn, "level" (name, latency) where its data comes from
        "taken"    a branch that jumps.                    "wrong"    guessed wrong every so many turns, such as 10
+       "turned"   guessed right, but it has lately gone the other way: what follows comes as much later as the chip's rule `change` says
        "each"     [{…}, …] any of these again for turn 0, 1, …, repeated
        "data"     the register a store writes to memory.  "hand"     "steady": a load of one unmoving place, which this core may hand over by name; "named": it always does
        "quick"    [registers] it writes that are ready after one cycle, whatever the rest takes: a pointer that moves on
@@ -596,7 +597,7 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
             front_why = "guess"
         if waits_for is None and cycle >= front_free and not _pending(buffer, program, count):
             slots = min(m["fetch"], m["line"] - len(buffer)) if m["fetch"] else W - sum(not program[n % count].get("joined") for n in buffer)
-            front_why, jumps = "width", 0
+            front_why, jumps, rests = "width", 0, False
             while fetched < total:
                 op = _at(program[fetched % count], fetched // count)
                 if m["fetch"] or not op.get("joined"):
@@ -609,11 +610,17 @@ def run(chip, core, program, turns, keep=(0, 3), settle=0.5, points=360, held=0)
                 if op.get("wrong_now"):
                     front_why = "guess"
                     break
+                if op.get("turned") and m["change"]:        # this cycle's group stays whole; the next one comes later
+                    rests = True
                 if op.get("taken"):
                     jumps += 1
                     if m["jump"] is not None and jumps >= m["jump"]:
                         front_why = "jump"
                         break
+            if rests:
+                front_free = cycle + 1 + m["change"]
+                if front_why != "guess":
+                    front_why = "change"
             if fetched >= total and slots > 0:
                 front_why = "end"
         cycle += 1

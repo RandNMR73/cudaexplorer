@@ -36,6 +36,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -63,6 +64,7 @@
     "unit": "pages",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "line": {
@@ -77,6 +79,7 @@
     "unit": "",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    }
   },
@@ -117,6 +120,7 @@
     "unit": "pages",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "line": {
@@ -131,6 +135,7 @@
     "unit": "",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "latency": {
@@ -158,6 +163,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -171,7 +177,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. They measured it."
+    "note": "By Chips and Cheese. They measured it.",
+    "on": "Graviton 4, same V2 core"
    },
    "bandwidth": {
     "value": 48,
@@ -199,6 +206,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -219,14 +227,14 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Chips and Cheese measured 11."
+    "note": "Chips and Cheese measured 11 on Graviton 4."
    },
    "bandwidth": {
     "value": 128,
     "unit": "bytes a cycle",
     "kind": "documented",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Chips and Cheese measured just under 32."
+    "note": "Chips and Cheese measured just under 32 on Graviton 4."
    }
   },
   {
@@ -240,13 +248,15 @@
     "unit": "MB",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. Graviton 4. Each maker chooses its own."
+    "note": "By Chips and Cheese. Each maker chooses its own.",
+    "on": "Graviton 4"
    },
    "line": {
     "value": 64,
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "latency": {
@@ -254,7 +264,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. They measured a Graviton 4."
+    "on": "Graviton 4",
+    "note": "By Chips and Cheese."
    }
   },
   {
@@ -303,7 +314,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -318,14 +330,16 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    },
    "latency": {
     "value": 1,
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -340,7 +354,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "Possibly 14K, found by timing."
+    "note": "Possibly 14K, found by timing.",
+    "on": "Graviton 4, same V2 core"
    },
    "latency": {
     "value": 2,
@@ -348,7 +363,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "2 to 3."
+    "note": "2 to 3.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -363,7 +379,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -377,7 +394,8 @@
     "unit": "ops",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "Graviton 4, same V2 core"
    },
    "width": {
     "value": 8,
@@ -440,7 +458,8 @@
       "kind": "documented",
       "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
       "by": "Chips and Cheese",
-      "note": "The most they could keep up."
+      "note": "The most they could keep up.",
+      "on": "Graviton 4, same V2 core"
      },
      {
       "value": 6,
@@ -471,7 +490,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "Just under 4, as they measured. Zeros went at 6."
+    "note": "Just under 4, as they measured. Zeros went at 6.",
+    "on": "Graviton 4, same V2 core"
    },
    "cases": [
     {
@@ -538,17 +558,15 @@
    ]
   },
   {
-   "id": "wait_int",
+   "id": "wait_int0",
    "stage": "back",
-   "name": "Whole-number schedulers",
+   "name": "Whole-number scheduler 0",
    "kind_of": "queue",
-   "about": "Where whole-number work waits for its inputs.",
+   "about": "Where work for this unit and branch unit 0 waits for its inputs.",
    "takes": [
     "int",
     "shift",
     "flags",
-    "mul",
-    "div",
     "bits",
     "branch",
     "jump"
@@ -558,25 +576,158 @@
     "issued"
    ],
    "size": {
-    "value": 132,
+    "value": 22,
     "unit": "ops",
     "kind": "documented",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Six of 22, as the slide draws them, joined here. One can fill up before the others: with adds that depend on branches, Chips and Cheese got at most 60 in."
+    "note": "With adds that depend on branches, Chips and Cheese got at most 60 into all six. The model puts an op in the emptiest one that takes it. That is the model's own rule: how the chip chooses isn't published."
    },
    "next": [
-    "b",
-    "s",
-    "m0",
+    "s0",
+    "b0"
+   ]
+  },
+  {
+   "id": "wait_int1",
+   "stage": "back",
+   "name": "Whole-number scheduler 1",
+   "kind_of": "queue",
+   "about": "The same, with branch unit 1.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
+    "s1",
+    "b1"
+   ]
+  },
+  {
+   "id": "wait_int2",
+   "stage": "back",
+   "name": "Whole-number scheduler 2",
+   "kind_of": "queue",
+   "about": "The same for the unit that divides.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "mul",
+    "div"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
+    "m0"
+   ]
+  },
+  {
+   "id": "wait_int3",
+   "stage": "back",
+   "name": "Whole-number scheduler 3",
+   "kind_of": "queue",
+   "about": "The same for the other one that multiplies.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "mul"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
     "m1"
    ]
   },
   {
-   "id": "wait_fp",
+   "id": "wait_int4",
    "stage": "back",
-   "name": "Vector schedulers",
+   "name": "Whole-number scheduler 4",
    "kind_of": "queue",
-   "about": "Where vector work waits.",
+   "about": "The same for a simple unit.",
+   "takes": [
+    "int",
+    "shift",
+    "bits"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Chips and Cheese think that Graviton 4 left out this unit and the next one, and their schedulers with them."
+   },
+   "next": [
+    "s2"
+   ]
+  },
+  {
+   "id": "wait_int5",
+   "stage": "back",
+   "name": "Whole-number scheduler 5",
+   "kind_of": "queue",
+   "about": "The same for a simple unit.",
+   "takes": [
+    "int",
+    "shift",
+    "bits"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
+    "s3"
+   ]
+  },
+  {
+   "id": "wait_fp0",
+   "stage": "back",
+   "name": "Vector scheduler 0",
+   "kind_of": "queue",
+   "about": "Where vector work for units 0 and 1 waits.",
    "takes": [
     "fp",
     "fdiv",
@@ -587,15 +738,40 @@
     "issued"
    ],
    "size": {
-    "value": 56,
+    "value": 28,
     "unit": "ops",
     "kind": "documented",
-    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Two of 28, joined here."
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
    },
    "next": [
-    "v02",
-    "v13"
+    "v0",
+    "v1"
+   ]
+  },
+  {
+   "id": "wait_fp1",
+   "stage": "back",
+   "name": "Vector scheduler 1",
+   "kind_of": "queue",
+   "about": "Where vector work for units 2 and 3 waits.",
+   "takes": [
+    "fp",
+    "fdiv",
+    "simd"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 28,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
+    "v2",
+    "v3"
    ]
   },
   {
@@ -649,9 +825,9 @@
    ]
   },
   {
-   "id": "b",
+   "id": "b0",
    "stage": "back",
-   "name": "Branch units",
+   "name": "Branch unit 0",
    "kind_of": "unit",
    "about": "Branches.",
    "takes": [
@@ -659,8 +835,8 @@
     "jump"
    ],
    "count": {
-    "value": 2,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
@@ -674,20 +850,45 @@
    }
   },
   {
-   "id": "s",
+   "id": "b1",
    "stage": "back",
-   "name": "Simple whole-number units",
+   "name": "Branch unit 1",
+   "kind_of": "unit",
+   "about": "Branches.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "s0",
+   "stage": "back",
+   "name": "Simple whole-number unit 0",
    "kind_of": "unit",
    "about": "Work that takes one cycle.",
    "takes": [
     "int",
     "shift",
-    "flags",
-    "bits"
+    "bits",
+    "flags"
    ],
    "count": {
-    "value": 4,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
@@ -699,7 +900,86 @@
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
    },
-   "note": "Only two of the four set the flags. Chips and Cheese could keep up 4 adds a cycle on all six units."
+   "note": "Chips and Cheese could keep up 4 adds a cycle on all six units."
+  },
+  {
+   "id": "s1",
+   "stage": "back",
+   "name": "Simple whole-number unit 1",
+   "kind_of": "unit",
+   "about": "Work that takes one cycle.",
+   "takes": [
+    "int",
+    "shift",
+    "bits",
+    "flags"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "s2",
+   "stage": "back",
+   "name": "Simple whole-number unit 2",
+   "kind_of": "unit",
+   "about": "Work that takes one cycle.",
+   "takes": [
+    "int",
+    "shift",
+    "bits"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "s3",
+   "stage": "back",
+   "name": "Simple whole-number unit 3",
+   "kind_of": "unit",
+   "about": "Work that takes one cycle.",
+   "takes": [
+    "int",
+    "shift",
+    "bits"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
   },
   {
    "id": "m0",
@@ -759,19 +1039,19 @@
    }
   },
   {
-   "id": "v02",
+   "id": "v0",
    "stage": "back",
-   "name": "Vector units 0 and 2",
+   "name": "Vector unit 0",
    "kind_of": "unit",
-   "about": "Floating point and vectors, 128 bits each. These two also divide.",
+   "about": "Floating point and vectors, 128 bits. It also divides.",
    "takes": [
     "fp",
-    "fdiv",
-    "simd"
+    "simd",
+    "fdiv"
    ],
    "count": {
-    "value": 2,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
@@ -785,18 +1065,69 @@
    }
   },
   {
-   "id": "v13",
+   "id": "v1",
    "stage": "back",
-   "name": "Vector units 1 and 3",
+   "name": "Vector unit 1",
    "kind_of": "unit",
-   "about": "Floating point and vectors, 128 bits each.",
+   "about": "Floating point and vectors, 128 bits.",
    "takes": [
     "fp",
     "simd"
    ],
    "count": {
-    "value": 2,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "v2",
+   "stage": "back",
+   "name": "Vector unit 2",
+   "kind_of": "unit",
+   "about": "Floating point and vectors, 128 bits. It also divides.",
+   "takes": [
+    "fp",
+    "simd",
+    "fdiv"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "v3",
+   "stage": "back",
+   "name": "Vector unit 3",
+   "kind_of": "unit",
+   "about": "Floating point and vectors, 128 bits.",
+   "takes": [
+    "fp",
+    "simd"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"

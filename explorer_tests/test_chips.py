@@ -40,6 +40,23 @@ class Data(unittest.TestCase):
             self.assertEqual(core.check_flags(" ".join(c["flags"])), c["flags"])
         self.assertEqual(catalog.MADE["chips"]["arm64"]["apple-m3"]["table"], "Cyclone (Apple A7, 2013)", "run python3 cpu/processors/tables.py")
 
+    def test_a_scheduler_takes_only_what_its_units_can_do(self):
+        for name in ("zen4", "zen5", "sapphire-rapids", "granite-rapids", "neoverse-v2"):
+            chip = json.loads((ROOT / f"chips/{name}.json").read_text())
+            units = {p["id"]: set(p["takes"]) for p in chip["pipeline"] if p["kind_of"] == "unit"}
+            queues = [p for p in chip["pipeline"] if p.get("held") == ["renamed", "issued"]]
+            self.assertTrue(queues, name)
+            for q in queues:                                # an op waits in one of them for good, so one of its own units must take it
+                self.assertLessEqual(set(q["takes"]), set().union(*(units[u] for u in q["next"])), f"{name}: {q['id']}")
+            self.assertEqual({u for q in chip["pipeline"] if q["kind_of"] == "queue" for u in q.get("next", [])} & set(units), set(units), f"{name}: a unit that nothing feeds")
+
+    def test_a_borrowed_table_is_said_in_the_chip_file(self):
+        for name, whose in (("zen5", "Zen 4's"), ("granite-rapids", "Sapphire Rapids'")):
+            chip = json.loads((ROOT / f"chips/{name}.json").read_text())
+            self.assertFalse(core.TARGETS[name]["own"])
+            self.assertIn(f"has no timing table for this chip and uses {whose}", chip["about"])
+            self.assertNotIn("llvm-mca", json.dumps(chip["work"]))
+
     def test_whose_table_each_chip_uses(self):
         own = lambda k: (core.TARGETS[k]["own"], core.TARGETS[k]["table"])  # noqa: E731
         self.assertEqual(own("zen4"), (True, "AMD Zen 4"))

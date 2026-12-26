@@ -223,7 +223,7 @@
     const names = py() ? [] : S.names || [], now = S.fn || (plan && plan.function) || (names.includes("kernel") ? "kernel" : "");
     $("function").hidden = names.length < 2 && !(plan && plan.says);
     $("function").replaceChildren(...(names.includes(now) ? names : [now, ...names]).filter(Boolean).map((x) => h("option", { value: x, selected: x === now }, x)));
-    if (plan && plan.says) $("problems").prepend(h("p", { class: "note" }, plan.says));
+    if (plan && plan.says) $("problems").prepend(h("p", { class: "note" }, [plan.says, ...new Set(both.map((s) => s.built?.plan?.leaves).filter((x) => x && !plan.says.endsWith(x)))].join(" ")));
   }
 
   /* ---------------- results */

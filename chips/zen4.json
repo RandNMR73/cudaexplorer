@@ -313,14 +313,16 @@
     "unit": "bytes a cycle",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-    "note": "By Chips and Cheese. One core, as they measured."
+    "note": "By Chips and Cheese. One core, as they measured.",
+    "on": "a desktop Ryzen 7950X"
    },
    "latency": {
     "value": 8,
     "unit": "ns",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-    "note": "By Chips and Cheese. 8 to 9, as they measured. AMD's guide gives 50 cycles on average."
+    "note": "By Chips and Cheese. 8 to 9, as they measured. AMD's guide gives 50 cycles on average.",
+    "on": "a desktop Ryzen 7950X"
    },
    "ways": {
     "value": 16,
@@ -341,7 +343,8 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/amds-zen-4-part-2-memory-subsystem-and-conclusion",
-    "note": "By Chips and Cheese. They measured a desktop with DDR5-6000."
+    "on": "a desktop Ryzen 7950X, with DDR5-6000",
+    "note": "By Chips and Cheese."
    }
   }
  ],
@@ -584,7 +587,10 @@
     "note": "Free for work in flight, as they measured. There are 224 in all."
    },
    "next": [
-    "wait_int"
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
    ]
   },
   {
@@ -612,7 +618,8 @@
     "note": "All there are, so fewer are free for work in flight."
    },
    "next": [
-    "wait_fp"
+    "wait_fp0",
+    "wait_fp1"
    ]
   },
   {
@@ -648,22 +655,21 @@
     ]
    },
    "next": [
-    "wait_fp"
+    "wait_fp0",
+    "wait_fp1"
    ]
   },
   {
-   "id": "wait_int",
+   "id": "wait_int0",
    "stage": "back",
-   "name": "Whole-number schedulers",
+   "name": "Whole-number scheduler 0",
    "kind_of": "queue",
-   "about": "Where whole-number work and addresses wait for their inputs.",
+   "about": "Where work for unit 0 and address unit 0 waits for its inputs.",
    "takes": [
     "int",
-    "shift",
     "flags",
-    "mul",
-    "div",
     "bits",
+    "div",
     "branch",
     "jump",
     "load",
@@ -674,31 +680,131 @@
     "issued"
    ],
    "size": {
-    "value": 96,
+    "value": 24,
     "unit": "ops",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
     "by": "AnandTech, as LLVM's table quotes",
-    "note": "Four of 24, joined here. One of the four can fill up before the others."
+    "note": "The model puts an op in the emptiest one that takes it. That is the model's own rule: how the chip chooses isn't published."
    },
    "next": [
     "alu0",
-    "alu1",
-    "alu2",
-    "alu3",
-    "bru",
-    "agu"
+    "agu0"
    ]
   },
   {
-   "id": "wait_fp",
+   "id": "wait_int1",
    "stage": "back",
-   "name": "Vector schedulers",
+   "name": "Whole-number scheduler 1",
    "kind_of": "queue",
-   "about": "Where vector work waits.",
+   "about": "The same for unit 1 and address unit 1.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "shift",
+    "mul",
+    "load",
+    "store"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 24,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AnandTech, as LLVM's table quotes"
+   },
+   "next": [
+    "alu1",
+    "agu1"
+   ]
+  },
+  {
+   "id": "wait_int2",
+   "stage": "back",
+   "name": "Whole-number scheduler 2",
+   "kind_of": "queue",
+   "about": "The same for unit 2 and address unit 2.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "shift",
+    "load",
+    "store"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 24,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AnandTech, as LLVM's table quotes"
+   },
+   "next": [
+    "alu2",
+    "agu2"
+   ]
+  },
+  {
+   "id": "wait_int3",
+   "stage": "back",
+   "name": "Whole-number scheduler 3",
+   "kind_of": "queue",
+   "about": "The same for unit 3 and the branch unit.",
+   "takes": [
+    "int",
+    "flags",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 24,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AnandTech, as LLVM's table quotes"
+   },
+   "next": [
+    "alu3",
+    "bru"
+   ]
+  },
+  {
+   "id": "wait_line",
+   "stage": "middle",
+   "name": "Queue before the vector schedulers",
+   "kind_of": "table",
+   "about": "Holds vector work when the schedulers are full, so that the rest can go on.",
+   "size": {
+    "value": 64,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://en.wikipedia.org/wiki/Zen_4",
+    "by": "Wikipedia"
+   },
+   "note": "Work here can't start. The model leaves it out, so it stops too early when the vector schedulers fill."
+  },
+  {
+   "id": "wait_fp0",
+   "stage": "back",
+   "name": "Vector scheduler 0",
+   "kind_of": "queue",
+   "about": "Where vector work for pipes 0 and 2 waits.",
    "takes": [
     "fp",
-    "fdiv",
     "simd",
     "mask"
    ],
@@ -707,16 +813,43 @@
     "issued"
    ],
    "size": {
-    "value": 64,
+    "value": 32,
     "unit": "ops",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
-    "by": "AMD, as LLVM's table quotes its optimization guide",
-    "note": "Two of 32, joined here."
+    "by": "AMD, as LLVM's table quotes its optimization guide"
    },
    "next": [
-    "fma",
-    "fadd"
+    "fp0",
+    "fp2"
+   ]
+  },
+  {
+   "id": "wait_fp1",
+   "stage": "back",
+   "name": "Vector scheduler 1",
+   "kind_of": "queue",
+   "about": "Where vector work for pipes 1 and 3 waits.",
+   "takes": [
+    "fp",
+    "simd",
+    "mask",
+    "fdiv"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 32,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "next": [
+    "fp1",
+    "fp3"
    ]
   },
   {
@@ -740,7 +873,9 @@
     "note": "By AMD, in its optimization guide 57647, page 39. Loads that are done and wait to retire. Another 48 can still be waiting for their data. LLVM's table says 72."
    },
    "next": [
-    "agu"
+    "agu0",
+    "agu1",
+    "agu2"
    ]
   },
   {
@@ -902,18 +1037,18 @@
    }
   },
   {
-   "id": "agu",
+   "id": "agu0",
    "stage": "back",
-   "name": "Address units",
+   "name": "Address unit 0",
    "kind_of": "unit",
-   "about": "Work out where a load or a store goes. Two of the three a cycle may be stores.",
+   "about": "Works out where a load or a store goes.",
    "takes": [
     "load",
     "store"
    ],
    "count": {
-    "value": 3,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
     "by": "AMD, as LLVM's table quotes its optimization guide"
@@ -924,22 +1059,101 @@
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
     "by": "AMD, as LLVM's table quotes its optimization guide"
-   }
+   },
+   "note": "Two of the three a cycle may be stores."
   },
   {
-   "id": "fma",
+   "id": "agu1",
    "stage": "back",
-   "name": "Multiply pipes",
+   "name": "Address unit 1",
    "kind_of": "unit",
-   "about": "Floating-point multiply, divide, and whole-number vectors.",
+   "about": "Works out where a load or a store goes.",
+   "takes": [
+    "load",
+    "store"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "note": "Two of the three a cycle may be stores."
+  },
+  {
+   "id": "agu2",
+   "stage": "back",
+   "name": "Address unit 2",
+   "kind_of": "unit",
+   "about": "Works out where a load or a store goes.",
+   "takes": [
+    "load",
+    "store"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "note": "Two of the three a cycle may be stores."
+  },
+  {
+   "id": "fp0",
+   "stage": "back",
+   "name": "Vector pipe 0",
+   "kind_of": "unit",
+   "about": "Floating-point multiply and whole-number vectors.",
+   "takes": [
+    "fp",
+    "simd"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "note": "256 bits wide: an operation on 512 bits holds it for two cycles. The table puts floating-point adds on pipes 2 and 3 only."
+  },
+  {
+   "id": "fp1",
+   "stage": "back",
+   "name": "Vector pipe 1",
+   "kind_of": "unit",
+   "about": "The same, and divide.",
    "takes": [
     "fp",
     "fdiv",
     "simd"
    ],
    "count": {
-    "value": 2,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
     "by": "AMD, as LLVM's table quotes its optimization guide"
@@ -951,12 +1165,12 @@
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
     "by": "AMD, as LLVM's table quotes its optimization guide"
    },
-   "note": "256 bits wide: an operation on 512 bits holds one for two cycles. The table puts floating-point adds on the other two pipes only."
+   "note": "256 bits wide, as above."
   },
   {
-   "id": "fadd",
+   "id": "fp2",
    "stage": "back",
-   "name": "Add pipes",
+   "name": "Vector pipe 2",
    "kind_of": "unit",
    "about": "Floating-point add, whole-number vectors and masks.",
    "takes": [
@@ -964,8 +1178,34 @@
     "mask"
    ],
    "count": {
-    "value": 2,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
+    "by": "AMD, as LLVM's table quotes its optimization guide"
+   },
+   "note": "256 bits wide, as above. The class `fp` here is a multiply-and-add, so it isn't listed."
+  },
+  {
+   "id": "fp3",
+   "stage": "back",
+   "name": "Vector pipe 3",
+   "kind_of": "unit",
+   "about": "Floating-point add, whole-number vectors and masks.",
+   "takes": [
+    "simd",
+    "mask"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/X86/X86ScheduleZnver4.td",
     "by": "AMD, as LLVM's table quotes its optimization guide"
