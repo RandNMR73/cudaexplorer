@@ -13,9 +13,380 @@
    "parent": null,
    "count": null,
    "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": null,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": null,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": null,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": null,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": null,
+   "about": "What it costs when several cores share a line, a cache or the power."
   }
  ],
- "facts": [],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Highest clock",
+   "value": 3.8,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "on": "Xeon Platinum 8480+",
+   "note": "By Chips and Cheese. Reached after more than 1.6 seconds of work on that cloud machine. It idles at 0.8. Wikipedia lists chips of up to 4.8."
+  },
+  {
+   "unit": null,
+   "name": "Chiplets",
+   "value": "four, joined to look like one chip",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2023/11/07/core-to-core-latency-data-on-large-systems/",
+   "note": "By Chips and Cheese. By small bridges of silicon in the package."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 512,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "note": "By Chips and Cheese. Two multiply-add units of this width."
+  },
+  {
+   "unit": "front",
+   "name": "What the direction predictor uses",
+   "value": "the path of the last 194 taken jumps",
+   "unit_of": null,
+   "kind": "modelled",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Worked out from what Jiajie Chen writes. Kept in 388 bits, two for each taken jump."
+  },
+  {
+   "unit": "front",
+   "name": "Loops whose end it learns",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+   "note": "Chips and Cheese show curves for repeating patterns and no number for loops."
+  },
+  {
+   "unit": "front",
+   "name": "A jump of more than 2 GB",
+   "value": "harder to guess",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "on": "Golden Cove, the core of this chip",
+   "note": "For an indirect jump or call, the predictor needs more of its space."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back at the same address",
+   "value": "no delay",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "note": "By Chips and Cheese. Two pairs a cycle."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back in part",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "note": "By Chips and Cheese. The load must lie wholly inside the store."
+  },
+  {
+   "unit": "ls",
+   "name": "A load only partly covered by a store",
+   "value": 19,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 64-byte line, read back",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "note": "By Chips and Cheese. 8 to 9 when the load crosses it too."
+  },
+  {
+   "unit": "ls",
+   "name": "A vector store read back in part",
+   "value": "6 to 7 cycles, for either half",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "note": "By Chips and Cheese. For a store of 128 bits and a load of 64. Any other part costs 20 to 22."
+  },
+  {
+   "unit": "ls",
+   "name": "How it learns that a load must wait for a store",
+   "value": "512 counters, chosen by the low 9 bits of the load's address in the code",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Jiajie Chen. After 15 runs without a clash the load goes ahead of waiting stores."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": 1,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Chips and Cheese. Of a load's time."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 64-byte line",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 4 KB page",
+   "value": 3,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Chips and Cheese. 3 to 4."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 4 KB page",
+   "value": 24,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2022/11/08/amds-zen-4-part-2-memory-subsystem-and-conclusion/",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": "ls",
+   "name": "Loads that hit the same bank",
+   "value": "the third waits",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "on": "Golden Cove, the core of this chip",
+   "note": "When address bits 2 to 5 of all three loads are the same. Not for 512-bit loads."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the first cache",
+   "value": "the next line, a stride for each instruction, and pointers found in memory",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Jiajie Chen. As Intel's list of switches has it."
+  },
+  {
+   "unit": "pre",
+   "name": "Into the second cache",
+   "value": "streams, the other line of a pair, and learned patterns",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Jiajie Chen. The third is Intel's Adaptive Multipath Probability prefetcher."
+  },
+  {
+   "unit": "pre",
+   "name": "Turning them off",
+   "value": "a register the operating system sets",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+   "on": "desktop Golden Cove, same core",
+   "note": "By Jiajie Chen. One bit for each."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "Intel's manual speaks of it for older cores and gives no number for this one."
+  },
+  {
+   "unit": "slow",
+   "name": "Old 128-bit vector code after 256-bit AVX code",
+   "value": 388,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "For three instructions that took one cycle on the core before. VZEROUPPER avoids it."
+  },
+  {
+   "unit": "slow",
+   "name": "Writing AH, BH, CH or DH",
+   "value": 3,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "on": "Golden Cove, the core of this chip",
+   "note": "On port 1 only."
+  },
+  {
+   "unit": "slow",
+   "name": "False wait for the old result",
+   "value": "some vector instructions wait for the register they overwrite",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "on": "Golden Cove, the core of this chip",
+   "note": "VPERMD, VPERMPS, VPMULLQ and VRANGE among them. Clear it first."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+   "note": "Intel's manual says they cost much and gives no number. None with FTZ and DAZ set."
+  },
+  {
+   "unit": "slow",
+   "name": "PAUSE",
+   "value": 160,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "on": "desktop Golden Cove, same core",
+   "note": "By InstLatx64. Given as 159.88."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under 512-bit work",
+   "value": "no fixed drop",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "note": "By Chips and Cheese. They saw 3.8 GHz there too. The clock moved about without following the kind of work."
+  },
+  {
+   "unit": "slow",
+   "name": "Slow to reach full clock",
+   "value": 1.6,
+   "unit_of": "seconds",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/a-peek-at-sapphire-rapids",
+   "on": "Xeon Platinum 8480+",
+   "note": "By Chips and Cheese. More than this from idle; 2 GHz comes after 35 ms. It may be that cloud machine's setting."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two cores",
+   "value": 59,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2023/11/07/core-to-core-latency-data-on-large-systems/",
+   "note": "By Chips and Cheese. On average within a socket, 81 at worst. Groups of four cores are quicker."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed to the other socket",
+   "value": 138,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://old.chipsandcheese.com/2023/11/07/core-to-core-latency-data-on-large-systems/",
+   "note": "By Chips and Cheese. On average."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic add nobody else wants",
+   "value": 18,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "on": "desktop Golden Cove, same core",
+   "note": "By InstLatx64. LOCK ADD. Given as 17.93."
+  },
+  {
+   "unit": "many",
+   "name": "An exchange with memory nobody else wants",
+   "value": 17,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "on": "desktop Golden Cove, same core",
+   "note": "By InstLatx64. XCHG. Given as 16.93."
+  },
+  {
+   "unit": "many",
+   "name": "Full memory fence",
+   "value": 38,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+   "on": "desktop Golden Cove, same core",
+   "note": "By InstLatx64. MFENCE."
+  },
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 60,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Sapphire_Rapids",
+   "on": "Xeon Platinum 8490H, the largest",
+   "note": "By Wikipedia. Up to 15 on each chiplet."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "Intel 7",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://en.wikipedia.org/wiki/Sapphire_Rapids",
+   "note": "By Wikipedia. Called 10 nm Enhanced SuperFin before."
+  }
+ ],
  "curves": [],
  "memory": [
   {
@@ -112,11 +483,13 @@
     "note": "From what the chip answers to CPUID leaf 18h, as Bochs keeps it."
    },
    "ways": {
-    "value": null,
+    "value": 6,
     "unit": "",
-    "kind": "unknown",
-    "source": "https://cdrdv2-public.intel.com/930023/355308-051-optimization-reference-manual-changes-doc.pdf",
-    "note": "Intel's manual doesn't give it. The chip itself says 4, but that goes with the 64 pages it also says."
+    "kind": "documented",
+    "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_NewMemLat.txt",
+    "by": "InstLatx64",
+    "note": "What the desktop chip answers with newer microcode. This chip's older one said 4, for the 64 pages it also said.",
+    "on": "desktop Golden Cove, same core"
    }
   },
   {
@@ -351,6 +724,93 @@
    }
   },
   {
+   "id": "btb0",
+   "name": "First branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where the jumps used last go to.",
+   "size": {
+    "value": 128,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "on": "desktop Golden Cove, same core"
+   },
+   "latency": {
+    "value": 0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "note": "Lost by a jump found here.",
+    "on": "desktop Golden Cove, same core"
+   }
+  },
+  {
+   "id": "btb1",
+   "name": "Second branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "A larger and slower one behind the first.",
+   "size": {
+    "value": 6144,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "on": "desktop Golden Cove, same core"
+   },
+   "latency": {
+    "value": 1,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "note": "Lost by a jump found here.",
+    "on": "desktop Golden Cove, same core"
+   }
+  },
+  {
+   "id": "btb2",
+   "name": "Third branch target buffer",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "The largest and slowest.",
+   "size": {
+    "value": 12288,
+    "unit": "entries",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "on": "desktop Golden Cove, same core"
+   },
+   "latency": {
+    "value": 2,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://jia.je/cpu/comparison.html",
+    "by": "Jiajie Chen",
+    "note": "Lost by a jump found here.",
+    "on": "desktop Golden Cove, same core"
+   }
+  },
+  {
+   "id": "returns",
+   "name": "Return stack",
+   "kind_of": "table",
+   "stage": "front",
+   "about": "Remembers where each call came from.",
+   "size": {
+    "value": 20,
+    "unit": "calls",
+    "kind": "documented",
+    "source": "https://jia.je/hardware/2025/01/10/intel-golden-cove/index.md",
+    "by": "Jiajie Chen",
+    "on": "desktop Golden Cove, same core"
+   }
+  },
+  {
    "id": "opcache",
    "stage": "front",
    "name": "Micro-op cache",
@@ -433,6 +893,50 @@
    ]
   },
   {
+   "id": "pairs",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "stage": "front",
+   "about": "Two instructions side by side that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "Intel's last table is for an older core, Haswell. Not with both memory and a constant."
+    },
+    {
+     "text": "test + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "With any jump on a condition."
+    },
+    {
+     "text": "add, sub, and + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "Not with every condition."
+    },
+    {
+     "text": "inc, dec + jcc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "Not with a jump on the carry flag."
+    },
+    {
+     "text": "mov + add",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
+     "note": "Only the next core, Redwood Cove, joins these."
+    }
+   ]
+  },
+  {
    "id": "rename",
    "stage": "middle",
    "name": "Allocate",
@@ -447,6 +951,63 @@
    },
    "next": [
     "rob"
+   ]
+  },
+  {
+   "id": "moves",
+   "name": "Moves removed",
+   "kind_of": "rule",
+   "stage": "middle",
+   "about": "A move between registers, or a zero made with xor, needs no port.",
+   "cases": [
+    {
+     "text": "mov rax, rbx",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+     "note": "By Chips and Cheese. Chains of them too.",
+     "on": "desktop Golden Cove, same core"
+    },
+    {
+     "text": "xor eax, eax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+     "note": "By Chips and Cheese.",
+     "on": "desktop Golden Cove, same core"
+    },
+    {
+     "text": "sub eax, eax",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+     "note": "By Chips and Cheese.",
+     "on": "desktop Golden Cove, same core"
+    },
+    {
+     "text": "mov eax, 0",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+     "note": "By Chips and Cheese.",
+     "on": "desktop Golden Cove, same core"
+    },
+    {
+     "text": "vmovaps ymm0, ymm1",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+     "note": "By InstLatx64.",
+     "on": "desktop Golden Cove, same core"
+    },
+    {
+     "text": "add rax, 8",
+     "says": "removed",
+     "kind": "documented",
+     "source": "https://github.com/InstLatx64/InstLatx64/blob/master/GenuineIntel/GenuineIntel0090672_AlderLake_01_BC_InstLatX64.txt",
+     "note": "By InstLatx64. Adding a small constant to a 64-bit register.",
+     "on": "desktop Golden Cove, same core"
+    }
    ]
   },
   {
@@ -472,6 +1033,38 @@
    "next": [
     "retire"
    ]
+  },
+  {
+   "id": "regs_int",
+   "name": "Whole-number registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int"
+   ],
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "mul",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": 248,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese",
+    "note": "Free for work in flight. Intel's slides on this chip give 288 in all.",
+    "on": "desktop Golden Cove, same core"
+   }
   },
   {
    "id": "regs_fp",
@@ -659,6 +1252,29 @@
     "kind": "documented",
     "source": "https://en.wikipedia.org/wiki/Golden_Cove",
     "by": "Wikipedia",
+    "on": "desktop Golden Cove, same core"
+   }
+  },
+  {
+   "id": "jumps",
+   "name": "Branches in flight",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Branches until they are final.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 128,
+    "unit": "branches",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/12/02/popping-the-hood-on-golden-cove/",
+    "by": "Chips and Cheese",
     "on": "desktop Golden Cove, same core"
    }
   },
