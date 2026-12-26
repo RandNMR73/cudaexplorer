@@ -84,8 +84,8 @@
    "value": 128,
    "unit_of": "bits",
    "kind": "documented",
-   "source": "https://documentation-service.arm.com/static/6687d73a69e89f01e39c4507",
-   "note": "Two pipes of this width. No SVE."
+   "source": "https://old.chipsandcheese.com/2021/10/22/deep-diving-neoverse-n1/",
+   "note": "By Chips and Cheese. Two pipes of this width. No SVE."
   },
   {
    "unit": "front",

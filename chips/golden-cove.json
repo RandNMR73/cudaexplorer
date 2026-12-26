@@ -292,7 +292,7 @@
    "kind": "documented",
    "source": "https://cdrdv2.intel.com/v1/dl/getContent/671488",
    "on": "Sapphire Rapids, same core",
-   "note": "For three instructions that took one cycle on the core before. VZEROUPPER avoids it."
+   "note": "Given as 388.04, for three instructions that took one cycle on the core before. VZEROUPPER avoids it."
   },
   {
    "unit": "slow",
