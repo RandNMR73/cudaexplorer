@@ -3,6 +3,8 @@
     python3 perf/check.py                 every backend, one line each
     python3 perf/check.py NAME            is it complete, and does all of it load? Runs nothing heavy
     python3 perf/check.py NAME --grade    run its planted programs and grade it (perf/FORMAT.md)
+    python3 perf/check.py NAME --grade --answers FILE [--save FILE]
+                                          grade it with other programs: FILE is written like cases.json and lies beside them
     python3 perf/check.py --new NAME      start a new one from a template
 """
 from __future__ import annotations
@@ -149,11 +151,35 @@ def missing(name) -> list[str]:
     return out
 
 
-def grade(name, only=None, say=print, may_spend=False) -> dict:
-    """Run the planted programs. The grade counts the held-out ones only. `may_spend` is a person's yes to the backend's cost."""
-    folder = backends.HERE / name / "planted"
-    rows = []
-    for c in cases(name):
+def answers(file) -> list[dict]:
+    """Programs and their expected causes from a file outside the backend. All are held out unless a row says otherwise. Raises SystemExit with everything that is wrong,
+    before anything has run."""
+    file, bad = Path(file), []
+    try:
+        rows = json.loads(file.read_text(encoding="utf-8"))
+        rows = rows if isinstance(rows, list) and rows and all(isinstance(c, dict) for c in rows) else None
+    except (OSError, ValueError) as err:
+        raise SystemExit(f"{file.name} can't be read: {err}") from err
+    if rows is None:
+        raise SystemExit(f"{file.name} must be a list of rows like those in planted/cases.json, and not empty.")
+    for i, c in enumerate(rows, 1):
+        c.setdefault("held_out", True)
+        if c.get("cause") not in record.CAUSES:
+            bad.append(f"row {i}: {c.get('cause')} is not a cause. There are: {', '.join(sorted(record.CAUSES))}")
+        bad += [f"row {i}: there is no {k} {c.get(k)}" for k in ("file", "fixed") if (k == "file" or c.get(k)) and not (file.parent / str(c.get(k))).is_file()]
+        if c.get("cause") != "compute" and not c.get("fixed"):
+            bad.append(f"row {i}: no fixed version, so its proof counts as failed")
+    if bad:
+        raise SystemExit("\n".join(bad))
+    return rows
+
+
+def grade(name, only=None, say=print, may_spend=False, answered=None, save=None) -> dict:
+    """Run the planted programs, or those of the file `answered`. The grade counts the held-out ones only. `may_spend` is a person's yes to the backend's cost.
+    `save` is a file that holds what is known after each program, so that a run that is stopped keeps its rows."""
+    folder = Path(answered).resolve().parent if answered else backends.HERE / name / "planted"
+    rows, listed = [], answers(answered) if answered else cases(name)
+    for c in listed:
         if only and c["file"] not in only:
             continue
         t0 = time.perf_counter()
@@ -173,7 +199,12 @@ def grade(name, only=None, say=print, may_spend=False) -> dict:
         ok = row["got"] == row["want"] and not row["error"]
         say(f"{'ok ' if ok else 'NO '} {'held ' if c['held_out'] else 'tuned'} {c['file']:<28} want {row['want']:<11} got {str(row['got']):<11} "
             f"unexplained {'-' if row['unexplained'] is None else format(row['unexplained'], '.0%'):<5} {row['seconds']} s {row['error'] or ''}")
+        if row.get("proof"):
+            p, a = row["proof"], row.get("predicted")
+            say(f"      fixed: {p['ratio']:.3f} of the cost ({p['low']:.3f} to {p['high']:.3f}), predicted {a['low']} to {a['high']}" if a else f"      fixed: {p['ratio']:.3f} of the cost, with no prediction for {c['cause']}")
         rows.append(row)
+        if save:
+            Path(save).write_text(json.dumps({"backend": name, "of": len(listed), "rows": rows}, indent=1), encoding="utf-8")
     held = [r for r in rows if r["held_out"]]
     good = [r for r in held if r["got"] == r["want"] and not r["error"]]
     sick = [r for r in held if r["want"] != "compute"]
@@ -208,22 +239,28 @@ def main(argv=None):
     ap.add_argument("name", nargs="?")
     ap.add_argument("--grade", action="store_true")
     ap.add_argument("--only", action="append", help="one planted file (repeatable); such a run isn't a grade")
+    ap.add_argument("--answers", metavar="FILE", help="with --grade: a file like cases.json, beside its programs, instead of the backend's own")
+    ap.add_argument("--save", metavar="FILE", help="with --grade: write what is known as JSON after each program")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--new", metavar="NAME")
     a = ap.parse_args(argv)
     if a.new:
         print(f"Made {new(a.new)}. Next: python3 perf/check.py {a.new}")
         return 0
+    if (a.answers or a.save) and not (a.name and a.grade):
+        ap.error("--answers and --save go with NAME --grade")
     if a.name and a.grade:
         state, yes = backends.load(a.name).ready(), False
         if state.cost:
             from cli import ask_person
-            cost = f"for each of the {len(cases(a.name))} planted programs and again to prove its fix, {state.cost}"
+            cost = f"for each of the {len(answers(a.answers) if a.answers else cases(a.name))} planted programs and again to prove its fix, {state.cost}"
             yes = ask_person({"title": backends.load(a.name).TITLE, "cost": cost})
             if not yes:
                 print(f"{a.name} costs money: {cost}. Nothing was run. A person has to agree at a terminal.", file=sys.stderr)
                 return 2
-        got = grade(a.name, a.only, say=(lambda *_: None) if a.json else print, may_spend=yes)
+        got = grade(a.name, a.only, say=(lambda *_: None) if a.json else (lambda s: print(s, flush=True)), may_spend=yes, answered=a.answers, save=a.save)
+        if a.save:
+            Path(a.save).write_text(json.dumps(got, indent=1), encoding="utf-8")
         if a.json:
             print(json.dumps(got, indent=1))
         else:
