@@ -281,6 +281,18 @@ PUBLISHED = {"apple_m3": [
     ("gpu", "32-bit operations", 3530, "billion a second", ORANGES, "By the paper Apple vs. Oranges: the most ten cores could do."),
     ("gpu", "Multiplying matrices of 32-bit numbers", 2470, "billion operations a second", ORANGES, "By the paper Apple vs. Oranges, with Apple's own shaders."),
     ("slc", "Size", 8 << 20, "bytes", "https://jia.je/hardware/2024/12/26/apple-m1/", "By Apple's CPU optimization guide, as quoted by Jiajie Chen. macOS doesn't report it. Measured here, sizes just beyond L2 are a little quicker than memory, but that doesn't give a size.")]}
+# What should be known about a chip and isn't.
+OPEN = {"apple_m3": [
+    ("p_front", "Cache of decoded instructions"),
+    ("p_front", "Loop buffer"),
+    ("p_core", "Writing part of a register"),
+    ("p_core", "Denormal numbers"),
+    ("p_core", "Clock under heavy vector work"),
+    ("p_ls", "Load or store across a line or a page"),
+    ("p_ls", "Slowdown with addresses 16 KB apart"),
+    ("p_ls", "Misses in flight at once"),
+]}
+NOBODY = "Not timed here yet, and none of the pages read for this chip gives it."
 # Where nothing was measured: what the pages that were read say.
 ELSEWHERE_SAID = {("apple_m3", "Vector load, latency"): " No page read gives it for the M3. On an M1's performance core it appears to be 5 cycles, says ocxtal.",
         ("apple_m3", "Store, latency"): " What a store costs shows only when a load reads it back, which stands here as its own fact."}
@@ -304,6 +316,8 @@ def documented(c, id):
     c.unknown("ane", "Latencies and rates", "Apple gives no way to time single steps of it." + (" maderix timed whole jobs, on an M4." if id == "apple_m3" else ""))
     for unit, name, value, unit_of, page, note in PUBLISHED.get(id, []):
         c.fact(unit, name, value, unit_of, "documented", page, note=note)
+    for unit, name in OPEN.get(id, []):
+        c.unknown(unit, name, NOBODY)
 
 
 def pieces(q, core):
