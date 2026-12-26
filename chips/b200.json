@@ -1,0 +1,3703 @@
+{
+ "id": "b200",
+ "name": "NVIDIA B200",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": null,
+ "about": "A data center GPU of the Blackwell generation: two dies that a program sees as one GPU of 148 SMs with 180 GB of HBM3e. Its big matrix unit works for a whole block at once and keeps its sums in a memory of its own.",
+ "die": "die-gb100",
+ "units": [
+  {
+   "id": "chip",
+   "name": "The module",
+   "parent": null,
+   "count": 1,
+   "about": "Two dies beside eight stacks of memory. CUDA calls it sm_100."
+  },
+  {
+   "id": "die",
+   "name": "Die, or side",
+   "parent": "chip",
+   "count": 2,
+   "about": "Each has half of the SMs, of L2 and of the memory. Anything on the other side takes longer to reach."
+  },
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": "chip",
+   "count": 8,
+   "about": "A cluster of SMs. Blocks of one thread block cluster always run inside one GPC."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "chip",
+   "count": 74,
+   "about": "Two SMs. They share the cache their instructions come from."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 2,
+   "about": "Runs warps of 32 lanes. It has its own registers and first cache, and shares everything further out."
+  },
+  {
+   "id": "part",
+   "name": "Partition of an SM",
+   "parent": "sm",
+   "count": 4,
+   "about": "Holds a quarter of the SM's warps and registers, and starts at most one instruction a cycle."
+  },
+  {
+   "id": "regs",
+   "name": "Registers",
+   "parent": "part",
+   "count": 1,
+   "about": "64 KB, shared by the warps living in this partition."
+  },
+  {
+   "id": "icache",
+   "name": "Instruction cache, L0",
+   "parent": "part",
+   "count": 1,
+   "about": "Keeps the instructions a partition ran lately."
+  },
+  {
+   "id": "fp32",
+   "name": "32-bit float units",
+   "parent": "part",
+   "count": 32,
+   "about": "Two halves of 16 lanes; one of them also multiplies whole numbers."
+  },
+  {
+   "id": "fp64",
+   "name": "64-bit float units",
+   "parent": "part",
+   "count": 16,
+   "about": "Half the 32-bit rate."
+  },
+  {
+   "id": "tensor",
+   "name": "Tensor core",
+   "parent": "part",
+   "count": 1,
+   "about": "Multiplies small matrices for one warp (HMMA), or works with the other three for a whole block (tcgen05)."
+  },
+  {
+   "id": "tmem",
+   "name": "Tensor memory (TMEM)",
+   "parent": "sm",
+   "count": 1,
+   "about": "256 KB that only the tensor cores use, for the sums and, if wanted, one of the two matrices."
+  },
+  {
+   "id": "sfu",
+   "name": "Special function unit",
+   "parent": "part",
+   "count": 1,
+   "about": "Sine, reciprocal, logarithm and the like."
+  },
+  {
+   "id": "lsu",
+   "name": "Load and store units",
+   "parent": "sm",
+   "count": 1,
+   "about": "One pipeline for the whole SM."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache and shared memory",
+   "parent": "sm",
+   "count": 1,
+   "about": "256 KB. A launch takes the part it needs as shared memory; the rest caches loads."
+  },
+  {
+   "id": "tma",
+   "name": "Tensor memory accelerator",
+   "parent": "sm",
+   "count": null,
+   "about": "Copies boxes of a tensor between device and shared memory without holding up a warp. How many there are isn't published."
+  },
+  {
+   "id": "tlb1",
+   "name": "First TLB",
+   "parent": "chip",
+   "count": null,
+   "about": "Turns a program's addresses into places in memory. Which SMs share one isn't published."
+  },
+  {
+   "id": "c0",
+   "name": "First constant cache",
+   "parent": "chip",
+   "count": null,
+   "about": "Holds launch arguments and constants. Which partitions share one isn't published for Blackwell."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": "die",
+   "count": 1,
+   "about": "Half of 126 MB. Atomics on global memory are done here."
+  },
+  {
+   "id": "memory",
+   "name": "Device memory",
+   "parent": "chip",
+   "count": 1,
+   "about": "180 GB of HBM3e in eight stacks, four a die."
+  },
+  {
+   "id": "link",
+   "name": "PCIe link",
+   "parent": "chip",
+   "count": 1,
+   "about": "To the computer the module sits in."
+  },
+  {
+   "id": "nvlink",
+   "name": "NVLink",
+   "parent": "chip",
+   "count": null,
+   "about": "Links to other GPUs through switches, fifth generation."
+  },
+  {
+   "id": "copy",
+   "name": "Copy engine",
+   "parent": "chip",
+   "count": 16,
+   "about": "Moves memory without using the SMs."
+  },
+  {
+   "id": "decomp",
+   "name": "Decompression engine",
+   "parent": "chip",
+   "count": 1,
+   "about": "Unpacks LZ4, Snappy, Deflate and others without using the SMs."
+  },
+  {
+   "id": "nvdec",
+   "name": "Video decoder",
+   "parent": "chip",
+   "count": 7,
+   "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "jpeg",
+   "name": "JPEG decoder",
+   "parent": "chip",
+   "count": 7,
+   "about": "Not used by CUDA kernels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "chip",
+   "name": "SMs in use",
+   "value": 148,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese: 74 on each die, which has 80."
+  },
+  {
+   "unit": "chip",
+   "name": "Transistors, both dies",
+   "value": 208,
+   "unit_of": "billion",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=2",
+   "note": "The authors of the B200 microbenchmark paper."
+  },
+  {
+   "unit": "chip",
+   "name": "Process",
+   "value": "TSMC 4NP",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "chip",
+   "name": "Highest power",
+   "value": 1000,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7",
+   "note": "It can be set lower. 1,200 for the GPU of a GB200."
+  },
+  {
+   "unit": "chip",
+   "name": "Clock under a stream of loads or 32-bit floats",
+   "value": "1,962 to 1,965",
+   "unit_of": "MHz",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. The range is what was seen."
+  },
+  {
+   "unit": "chip",
+   "name": "Clock under tcgen05 for a long time",
+   "value": 1843,
+   "unit_of": "MHz",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. On uniform data, which takes less power than real matrices; no spread is given."
+  },
+  {
+   "unit": "chip",
+   "name": "Clock in a dense BF16 matrix multiply at the power limit",
+   "value": "1,082 to 1,320",
+   "unit_of": "MHz",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. The card stood at 1,000 W. This is the first thing to look at when a matrix kernel runs slower than its cycles say."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 64-bit float",
+   "value": 37,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 32-bit float",
+   "value": 75,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, TF32 in the tensor cores, with sparsity",
+   "value": 2.2,
+   "unit_of": "PFLOP/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, TF32 in the tensor cores, dense",
+   "value": 1.1,
+   "unit_of": "PFLOP/s",
+   "kind": "modelled",
+   "source": "Half of the 2.2 with sparsity",
+   "note": "NVIDIA prints only the number for matrices of which half is zero."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 or BF16 in the tensor cores, with sparsity",
+   "value": 4.5,
+   "unit_of": "PFLOP/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 or BF16 in the tensor cores, dense",
+   "value": 2.25,
+   "unit_of": "PFLOP/s",
+   "kind": "modelled",
+   "source": "Half of the 4.5 with sparsity",
+   "note": "NVIDIA prints only the number for matrices of which half is zero."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP8 or FP6 in the tensor cores, with sparsity",
+   "value": 9,
+   "unit_of": "PFLOP/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP8 or FP6 in the tensor cores, dense",
+   "value": 4.5,
+   "unit_of": "PFLOP/s",
+   "kind": "modelled",
+   "source": "Half of the 9 with sparsity",
+   "note": "NVIDIA prints only the number for matrices of which half is zero."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, INT8 in the tensor cores, with sparsity",
+   "value": 9,
+   "unit_of": "POP/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, INT8 in the tensor cores, dense",
+   "value": 4.5,
+   "unit_of": "POP/s",
+   "kind": "modelled",
+   "source": "Half of the 9 with sparsity",
+   "note": "NVIDIA prints only the number for matrices of which half is zero."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP4 in the tensor cores, with sparsity",
+   "value": 18,
+   "unit_of": "PFLOP/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP4 in the tensor cores, dense",
+   "value": 9,
+   "unit_of": "PFLOP/s",
+   "kind": "modelled",
+   "source": "Half of the 18 with sparsity",
+   "note": "NVIDIA prints only the number for matrices of which half is zero."
+  },
+  {
+   "unit": "chip",
+   "name": "What the GPU of a GB200 has more of",
+   "value": "20 PFLOP/s of FP4 with sparsity, 186 GB, 8 TB/s",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7",
+   "note": "The same chip at a higher power."
+  },
+  {
+   "unit": "chip",
+   "name": "Bandwidth of the link between the dies",
+   "value": null,
+   "unit_of": "TB/s",
+   "kind": "unknown",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7",
+   "note": "The datasheet, the tuning guide, the microbenchmark paper and Chips and Cheese name the link and give no number for it."
+  },
+  {
+   "unit": "die",
+   "name": "Extra cost of the first read of a line of the other side, about",
+   "value": 380,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 358 to 410 by L2 slice."
+  },
+  {
+   "unit": "die",
+   "name": "Extra time to read only the other side's memory",
+   "value": "43 to 47",
+   "unit_of": "%",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Plain loads from every SM."
+  },
+  {
+   "unit": "die",
+   "name": "How an unplaced buffer is spread",
+   "value": "changes side every 4 KiB",
+   "unit_of": null,
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. So a kernel that ignores the sides reads half of its lines from far away."
+  },
+  {
+   "unit": "die",
+   "name": "Pointer chase through the far L2, about",
+   "value": 24,
+   "unit_of": "% slower",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. No spread is given."
+  },
+  {
+   "unit": "gpc",
+   "name": "SMs that clusters of 2, 4, 8 and 16 blocks can use",
+   "value": "148, 132, 120 and 112",
+   "unit_of": "SMs",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. With one block an SM. Large clusters leave SMs idle."
+  },
+  {
+   "unit": "gpc",
+   "name": "TPCs in each GPC",
+   "value": null,
+   "unit_of": "TPCs",
+   "kind": "unknown",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7",
+   "note": "74 TPCs in 8 GPCs don't divide evenly, and neither NVIDIA's documents nor the studies read say which are short."
+  },
+  {
+   "unit": "sm",
+   "name": "Warps that can live at once",
+   "value": 64,
+   "unit_of": "warps",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks that can live at once",
+   "value": 32,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Lanes in a warp",
+   "value": 32,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "32-bit float rate against 64-bit",
+   "value": 2,
+   "unit_of": "times",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "part",
+   "name": "Warps",
+   "value": 16,
+   "unit_of": "warps",
+   "kind": "modelled",
+   "source": "64 warps an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "32-bit registers an SM",
+   "value": 65536,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a thread can use",
+   "value": 255,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Size",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "modelled",
+   "source": "65,536 registers of 4 bytes an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a warp can use with all 64 warps",
+   "value": 32,
+   "unit_of": "registers",
+   "kind": "modelled",
+   "source": "65,536 registers over the warps and 32 lanes, given out in eights"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for an SM",
+   "value": 228,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for a block",
+   "value": 227,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory banks",
+   "value": 32,
+   "unit_of": "banks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. Two lanes that want different words of one bank wait for each other."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 and shared memory together",
+   "value": 256,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constant memory a program can have",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constants an SM can work with at speed",
+   "value": 8,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. The papers that timed the caches found smaller ones; see the memory levels."
+  },
+  {
+   "unit": "part",
+   "name": "Instructions started a cycle",
+   "value": 1,
+   "unit_of": "instructions",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Never two."
+  },
+  {
+   "unit": "part",
+   "name": "What the yield bit costs",
+   "value": 2,
+   "unit_of": "cycles between instructions of a warp",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. A warp whose code carries it issues at most every other cycle, so one warp alone gets half the 32-bit float rate."
+  },
+  {
+   "unit": "regs",
+   "name": "Banks",
+   "value": 2,
+   "unit_of": "banks",
+   "kind": "measured",
+   "source": "sass-isa/timing/law.json, sm_100a",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Even and odd registers; each read more than the first from one bank costs a cycle."
+  },
+  {
+   "unit": "regs",
+   "name": "32-bit float with three different registers",
+   "value": "2 or 3",
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Two of three registers always share a bank. 3 when all do. The keep-operand bit takes the extra read away."
+  },
+  {
+   "unit": "icache",
+   "name": "Loop that runs at full speed, up to",
+   "value": 16,
+   "unit_of": "KB",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. From 512 bytes on. Beyond 5 to 6 KB each lap pays 19 cycles more."
+  },
+  {
+   "unit": "icache",
+   "name": "Hot code the two SMs of a TPC can share, about",
+   "value": 24,
+   "unit_of": "KiB",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. At 32 KiB it slows. A loop of 16 to 32 KB ran 26 to 61% slower when the other SM ran different code."
+  },
+  {
+   "unit": "icache",
+   "name": "First run of any code",
+   "value": "2.4 to 3",
+   "unit_of": "cycles an instruction",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 16 KiB of straight code, on a B200 3.03 and on a B300 2.41. A repeat takes 1.05."
+  },
+  {
+   "unit": "icache",
+   "name": "Size of L0",
+   "value": null,
+   "unit_of": "KB",
+   "kind": "unknown",
+   "source": "https://old.chipsandcheese.com/?p=36790",
+   "note": "Chips and Cheese have about 32 KB for the consumer chip GB202; the B200 of this repository was only timed by how long a loop may be."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, HMMA, FP16 or BF16",
+   "value": 1024,
+   "unit_of": "operations",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. One warp at a time. A quarter of what tcgen05 gets."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, tcgen05, BF16",
+   "value": 4096,
+   "unit_of": "operations",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Dense."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, tcgen05, FP8",
+   "value": 8192,
+   "unit_of": "operations",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Dense."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, tcgen05, FP4",
+   "value": 16384,
+   "unit_of": "operations",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Dense."
+  },
+  {
+   "unit": "tensor",
+   "name": "Cost of tcgen05, both matrices in shared memory",
+   "value": "max(F, (M+N)/4, N/2)",
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. For M rows and N columns; F is 23 for 64 rows and 39 for 128. The same for every type, so narrow blocks waste the unit: BF16 beats HMMA only from N = 24 on."
+  },
+  {
+   "unit": "tensor",
+   "name": "A tcgen05 and its commit are done after",
+   "value": "104 + N/2",
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. From issue until a waiting warp could go on."
+  },
+  {
+   "unit": "tensor",
+   "name": "A commit while products are under way",
+   "value": 61.75,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. So commit once for many products."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, FP64",
+   "value": 44.8,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=8",
+   "note": "The authors of the B200 microbenchmark paper: 99.6% of the peak they work out. Another table of the same paper has half of this for some types, so read it with care."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, TF32",
+   "value": 964.5,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=8",
+   "note": "The authors of the B200 microbenchmark paper: 96.5% of the peak they work out. Another table of the same paper has half of this for some types, so read it with care."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, BF16",
+   "value": 1926.4,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=8",
+   "note": "The authors of the B200 microbenchmark paper: 96.3% of the peak they work out. Another table of the same paper has half of this for some types, so read it with care."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, FP8",
+   "value": 3850.6,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=8",
+   "note": "The authors of the B200 microbenchmark paper: 96.3% of the peak they work out. Another table of the same paper has half of this for some types, so read it with care."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, FP6",
+   "value": 5134.4,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=8",
+   "note": "The authors of the B200 microbenchmark paper: 96.0% of the peak they work out. Another table of the same paper has half of this for some types, so read it with care."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, FP4",
+   "value": 7700.2,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=8",
+   "note": "The authors of the B200 microbenchmark paper: 96.2% of the peak they work out. Another table of the same paper has half of this for some types, so read it with care."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, INT8",
+   "value": 3928.5,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=8",
+   "note": "The authors of the B200 microbenchmark paper: 98.2% of the peak they work out."
+  },
+  {
+   "unit": "tmem",
+   "name": "Shape",
+   "value": "128 rows of 512 columns of 32 bits",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese. A warp reaches the 32 rows of its own partition."
+  },
+  {
+   "unit": "tmem",
+   "name": "Size",
+   "value": 256,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=4",
+   "note": "The authors of the B200 microbenchmark paper. 64 KB a partition."
+  },
+  {
+   "unit": "tmem",
+   "name": "What a block can take",
+   "value": "32 to 512 columns, in powers of two",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese. A block must give it back before it ends."
+  },
+  {
+   "unit": "tmem",
+   "name": "Reading it out, one warp",
+   "value": 256,
+   "unit_of": "bytes a cycle",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 1,024 with a warp on each of the four partitions."
+  },
+  {
+   "unit": "lsu",
+   "name": "Loads of 32 bits started",
+   "value": 1,
+   "unit_of": "a cycle, the whole SM",
+   "kind": "measured",
+   "source": "sass-isa/timing/law.json, sm_100a",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 64-bit loads one every 2 cycles, 128-bit ones every 4."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 left by cache preference",
+   "value": "216, 112 or 16",
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese: for most cache, equal shares, and most shared memory."
+  },
+  {
+   "unit": "l1",
+   "name": "Hit",
+   "value": 19.6,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese, 39 cycles, with working out the address."
+  },
+  {
+   "unit": "l1",
+   "name": "A weak load that hits L1",
+   "value": 52,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. The median, with the code around it."
+  },
+  {
+   "unit": "l1",
+   "name": "A strong load of a line just read",
+   "value": "305 to 321",
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Strong loads (relaxed or acquire at GPU scope) go past L1. Medians."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory read by one warp",
+   "value": 64,
+   "unit_of": "bytes a cycle",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. An SM moves 128, so it takes two warps on different partitions."
+  },
+  {
+   "unit": "l1",
+   "name": "ldmatrix with rows a multiple of 128 bytes apart",
+   "value": 64,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 8 without the conflict. All lanes meet in the same banks. A pitch of 48 bytes has none."
+  },
+  {
+   "unit": "l1",
+   "name": "Atomic adds on shared memory",
+   "value": 32,
+   "unit_of": "a cycle an SM",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "l1",
+   "name": "Fence for the block",
+   "value": "8 to 14",
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 265 to 271 for one that orders the whole GPU and empties L1."
+  },
+  {
+   "unit": "l1",
+   "name": "Barrier wait that fails",
+   "value": 7780,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. About. A warp whose try_wait fails sleeps that long when none of its other lanes are alive."
+  },
+  {
+   "unit": "l1",
+   "name": "Waiting warp goes on after the last arrival",
+   "value": 57,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. In a loop of try_wait on an mbarrier."
+  },
+  {
+   "unit": "tma",
+   "name": "Filling shared memory from L2, one SM",
+   "value": "125 to 126.8",
+   "unit_of": "bytes a cycle",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Only when each row of the box is whole lines of 128 bytes. With every SM at once 74 to 75."
+  },
+  {
+   "unit": "tma",
+   "name": "First use of a tensor map",
+   "value": "43 to 62",
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. As a launch argument. 215 to 946 from global memory."
+  },
+  {
+   "unit": "tma",
+   "name": "Copies in flight worth having, at most about",
+   "value": 24,
+   "unit_of": "copies",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Where seven or more producers wait for them; beyond that the rate fell."
+  },
+  {
+   "unit": "l2",
+   "name": "Size, both halves",
+   "value": 126,
+   "unit_of": "MB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Blackwell_Tuning_Guide.pdf#page=14"
+  },
+  {
+   "unit": "l2",
+   "name": "Size, both halves",
+   "value": 126,
+   "unit_of": "MB",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "l2",
+   "name": "Usable size, about",
+   "value": 122,
+   "unit_of": "MiB",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. Of 126.5 built. A set read from both sides stays resident only up to 56 to 64 MB, which fits with each side keeping a copy of what it reads."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit",
+   "value": "275 to 345",
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "level": "l2.latency",
+   "note": "By the authors of CUDA Explorer. By SM and line."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit in the near half, about",
+   "value": 150,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth, near half",
+   "value": 21,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese, through Vulkan."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth, both halves",
+   "value": 16.8,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese, through Vulkan."
+  },
+  {
+   "unit": "l2",
+   "name": "Read by one SM while all read, plain loads",
+   "value": 99,
+   "unit_of": "bytes a cycle",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 60 to 62 for loads that go past L1."
+  },
+  {
+   "unit": "l2",
+   "name": "Written by one SM, about",
+   "value": 32,
+   "unit_of": "bytes a cycle",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 26 when every SM writes new lines."
+  },
+  {
+   "unit": "l2",
+   "name": "Atomic that returns the old value",
+   "value": "530 to 585",
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. A reduction, which returns nothing, holds the warp for about 16."
+  },
+  {
+   "unit": "l2",
+   "name": "Atomics on one word",
+   "value": "0.8 to 0.9",
+   "unit_of": "a cycle, the whole chip",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. However many SMs ask. Add up inside the warp first."
+  },
+  {
+   "unit": "l2",
+   "name": "Atomic adds, spread out, just under",
+   "value": 512,
+   "unit_of": "a cycle, the whole chip",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "l2",
+   "name": "A value traded between two SMs",
+   "value": "90 to 100 or 190 to 220",
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+   "note": "Chips and Cheese, compare-and-swap. Likely near and far."
+  },
+  {
+   "unit": "memory",
+   "name": "Size",
+   "value": 180,
+   "unit_of": "GB",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "memory",
+   "name": "Type",
+   "value": "HBM3e",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "memory",
+   "name": "Stacks",
+   "value": 8,
+   "unit_of": "stacks",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=2",
+   "note": "The authors of the B200 microbenchmark paper."
+  },
+  {
+   "unit": "memory",
+   "name": "Peak bandwidth",
+   "value": 7.7,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7",
+   "level": "dram.bandwidth"
+  },
+  {
+   "unit": "memory",
+   "name": "Read bandwidth, each SM its own side",
+   "value": 7445,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. The best seen. 7,240 to 7,400 when the program ignores the sides."
+  },
+  {
+   "unit": "memory",
+   "name": "Read by one SM, about",
+   "value": 502,
+   "unit_of": "GB/s",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 256 bytes a cycle, only with 256-byte requests to L2. Plain 32-byte loads gave 86 with one load a thread and 231 with four."
+  },
+  {
+   "unit": "memory",
+   "name": "Load, near side, about",
+   "value": 600,
+   "unit_of": "cycles",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "level": "dram.latency",
+   "note": "By the authors of CUDA Explorer. About 1,000 on the far side, and about twice as much near the peak bandwidth."
+  },
+  {
+   "unit": "memory",
+   "name": "Warps an SM needs for full bandwidth, 16-byte loads",
+   "value": 32,
+   "unit_of": "warps",
+   "kind": "measured",
+   "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+   "when": "before 2026-12-23",
+   "on": "NVIDIA B200",
+   "note": "By the authors of CUDA Explorer. 8 warps reach 52%."
+  },
+  {
+   "unit": "memory",
+   "name": "Row buffer hit and miss",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "The datasheet, Chips and Cheese, the microbenchmark paper and this repository don't time HBM rows on a B200."
+  },
+  {
+   "unit": "link",
+   "name": "Generation and peak",
+   "value": "PCIe 5, 128 GB/s both ways together",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7",
+   "note": "64 each way."
+  },
+  {
+   "unit": "nvlink",
+   "name": "Peak, both directions together",
+   "value": 1.8,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  },
+  {
+   "unit": "nvlink",
+   "name": "Sum of 8 bytes over 8 GPUs, about",
+   "value": 3,
+   "unit_of": "µs",
+   "kind": "documented",
+   "source": "https://forums.developer.nvidia.com/t/inter-gpu-latency-on-b200-higher-than-on-hopper/352473",
+   "note": "A user of NVIDIA's forum, with nccl-tests. One person's figure."
+  },
+  {
+   "unit": "nvlink",
+   "name": "Links",
+   "value": null,
+   "unit_of": "links",
+   "kind": "unknown",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7",
+   "note": "The datasheet gives the total only."
+  },
+  {
+   "unit": "copy",
+   "name": "Count",
+   "value": 16,
+   "unit_of": "engines",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html",
+   "note": "Table 8: what an instance of the whole GPU gets."
+  },
+  {
+   "unit": "decomp",
+   "name": "LZ4, unpacked",
+   "value": 172.55,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=5",
+   "note": "The authors of the B200 microbenchmark paper."
+  },
+  {
+   "unit": "decomp",
+   "name": "Snappy, unpacked",
+   "value": 117.24,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=5",
+   "note": "The authors of the B200 microbenchmark paper."
+  },
+  {
+   "unit": "decomp",
+   "name": "Zstandard, unpacked",
+   "value": 154.94,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=5",
+   "note": "The authors of the B200 microbenchmark paper."
+  },
+  {
+   "unit": "decomp",
+   "name": "Bitcomp, unpacked",
+   "value": 462.37,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=5",
+   "note": "The authors of the B200 microbenchmark paper."
+  },
+  {
+   "unit": "decomp",
+   "name": "ANS, unpacked",
+   "value": 539.21,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2512.02189v3#page=5",
+   "note": "The authors of the B200 microbenchmark paper."
+  },
+  {
+   "unit": "nvdec",
+   "name": "Count",
+   "value": 7,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7",
+   "note": "The table of instances shows one for the whole GPU; the two pages of NVIDIA disagree."
+  },
+  {
+   "unit": "jpeg",
+   "name": "Count",
+   "value": 7,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+  }
+ ],
+ "memory": [
+  {
+   "id": "regs",
+   "name": "Registers",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 592,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "148 SMs x 4"
+   },
+   "shared_by": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "64 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 2,
+    "unit": "banks",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "Even and odd registers"
+   },
+   "about": "The warps of one partition share it. The compiler decides what is in it, so nothing hits or misses."
+  },
+  {
+   "id": "tmem",
+   "name": "Tensor memory",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 148,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 256,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2512.02189v3#page=4"
+   },
+   "banks": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "note": "A warp reaches 32 of the 128 rows"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "bandwidth": {
+    "value": 1024,
+    "unit": "bytes a cycle an SM",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "Copying out to registers with four warps; one gets 256. No spread is given"
+   },
+   "about": "Only the tensor cores compute with it. Ordinary instructions copy it to registers first."
+  },
+  {
+   "id": "shared",
+   "name": "Shared memory",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 148,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 228,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 32,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "latency": {
+    "value": 23,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "LDS of 32 bits"
+   },
+   "bandwidth": {
+    "value": 128,
+    "unit": "bytes a cycle an SM",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One warp gets 64; no spread is given"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "loads",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "about": "A part of the same 256 KB as L1, set aside at launch. Other blocks of a cluster can read it too."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache",
+   "kind": "cache",
+   "next": "l2",
+   "count": {
+    "value": 148,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 216,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "note": "With the preference for cache; 112 or 16 with the others",
+    "by": "Chips and Cheese"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. Hopper and Ada have 128, in sectors of 32."
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. Hopper and Ada have 4."
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. On Hopper it is a segmented LRU."
+   },
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "LDG of 32 bits; 34 for 64 and 40 for 128 bits"
+   },
+   "bandwidth": {
+    "value": 128,
+    "unit": "bytes a cycle an SM",
+    "kind": "modelled",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "note": "One 32-bit load of 32 lanes a cycle"
+   },
+   "coherent": {
+    "value": false,
+    "unit": null,
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "After a barrier across SMs weak loads read 1,024 of 1,024 words stale"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. A load of 256 bytes holds a line until it returns, so little L1 means few in flight."
+   },
+   "about": "What is left of the SM's 256 KB after shared memory."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "kind": "cache",
+   "next": "dram",
+   "count": {
+    "value": 2,
+    "unit": "halves",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "by": "Chips and Cheese"
+   },
+   "shared_by": {
+    "value": 4736,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "74 SMs x 64 warps",
+    "note": "The nearest SMs of a half; all can read it"
+   },
+   "size": {
+    "value": 63,
+    "unit": "MB",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/archive/13.4.2/pdf/Blackwell_Tuning_Guide.pdf#page=14",
+    "note": "Half of 126"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. Hopper has 128."
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "inclusive": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "latency": {
+    "value": 310,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "The middle of 275 to 345, which depends on SM and line"
+   },
+   "bandwidth": {
+    "value": 21,
+    "unit": "TB/s",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "note": "All near; 16.8 across both halves",
+    "by": "Chips and Cheese"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "about": "One half on each die. A far line is also kept near once it was read, so data that everyone reads takes up room twice."
+  },
+  {
+   "id": "dram",
+   "name": "Device memory, HBM3e",
+   "kind": "main",
+   "next": null,
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+   },
+   "shared_by": {
+    "value": 9472,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "148 SMs x 64 warps"
+   },
+   "size": {
+    "value": 180,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+   },
+   "banks": {
+    "value": 8,
+    "unit": "stacks",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2512.02189v3#page=2"
+   },
+   "latency": {
+    "value": 600,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "About, on the near side; about 1,000 on the far one"
+   },
+   "bandwidth": {
+    "value": 7700,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://openzeka.com/wp-content/uploads/2025/02/blackwell-datasheet.pdf#page=7"
+   },
+   "about": "Four stacks at each die."
+  },
+  {
+   "id": "tlb1",
+   "name": "First TLB",
+   "kind": "tlb",
+   "next": "tlb2",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. Chips and Cheese looked for misses in a chase through memory and saw none."
+   },
+   "line": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "for": "l1",
+   "about": "Turns a program's addresses into places in memory."
+  },
+  {
+   "id": "tlb2",
+   "name": "Next TLB",
+   "kind": "tlb",
+   "next": null,
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "line": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "about": "What the first one lacks."
+  },
+  {
+   "id": "l0i",
+   "name": "L0 instruction cache",
+   "kind": "cache",
+   "next": "l1i",
+   "holds": "instructions",
+   "count": {
+    "value": 592,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "148 SMs x 4"
+   },
+   "shared_by": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "64 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. About 32 on the consumer chip GB202."
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "about": "Each partition has its own."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache of a TPC",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "count": {
+    "value": 74,
+    "unit": "TPCs",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "The two SMs of a TPC slow each other down when they run different code"
+   },
+   "shared_by": {
+    "value": 2,
+    "unit": "SMs",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "Seen from loops of 16 to 32 KB that slow down when the other SM runs different code"
+   },
+   "size": {
+    "value": 24,
+    "unit": "KiB",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "The warm code that runs at full speed, about; at 32 KiB it slows. The cache may be bigger than that"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "about": "What does not fit is fetched again and again, and a big launch can push code out of L2 as well."
+  },
+  {
+   "id": "c0",
+   "name": "Constant caches",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "constants",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. 2 KB on Hopper and Ada (GemAtlas)."
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "LDC"
+   },
+   "about": "For launch arguments and constants, also for tensor maps passed as arguments."
+  }
+ ],
+ "cores": [
+  {
+   "id": "sm",
+   "name": "SM",
+   "order": "in",
+   "about": "One of 148. It has four partitions that each pick a warp a cycle, a memory side that they share, and tensor memory."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "code_l1",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache of the SM",
+   "kind_of": "table",
+   "about": "Holds machine code for all four partitions.",
+   "next": [
+    "code_l0"
+   ],
+   "size": {
+    "value": 24,
+    "unit": "KiB",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "About, and shared by the two SMs of a TPC: warm code of this size runs at full speed, 32 KiB does not"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   }
+  },
+  {
+   "id": "code_l0",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache, L0",
+   "kind_of": "table",
+   "about": "Each partition's own small copy of the code its warps are running.",
+   "next": [
+    "fetch"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. About 32 on the consumer chip GB202."
+   }
+  },
+  {
+   "id": "fetch",
+   "core": "sm",
+   "stage": "front",
+   "name": "Fetch and decode",
+   "kind_of": "width",
+   "about": "Brings the next instructions of a warp in and makes them ready to be picked.",
+   "next": [
+    "buffer"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "instructions a cycle",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "Warm loops of up to 16 KB run at one a cycle; the first run of code takes 2.4 to 3 cycles an instruction"
+   }
+  },
+  {
+   "id": "buffer",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction buffer",
+   "kind_of": "queue",
+   "about": "Keeps each warp's next instructions until the scheduler picks the warp.",
+   "next": [
+    "warps"
+   ],
+   "per": "warp",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. Huerta and others take three for Ampere, and call it an assumption."
+   }
+  },
+  {
+   "id": "warps",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp slots",
+   "kind_of": "queue",
+   "about": "Every warp that has started and not finished has a place here with its own next instruction.",
+   "next": [
+    "control"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "64 warps an SM, Table 33, over 4 partitions"
+   },
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "retired"
+   ]
+  },
+  {
+   "id": "control",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Waits the compiler wrote",
+   "kind_of": "rule",
+   "about": "Each instruction carries its own scheduling: a stall count, a yield bit, which barriers it sets or waits for, and which operands to keep.",
+   "next": [
+    "barriers",
+    "pick"
+   ],
+   "cases": [
+    {
+     "text": "Stall count of 1 to 15",
+     "says": "kept",
+     "kind": "documented",
+     "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+     "note": "4 bits. The warp's next instruction may go that many cycles later"
+    },
+    {
+     "text": "Stall count of 0",
+     "says": "kept",
+     "kind": "measured",
+     "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+     "note": "33 cycles an instruction, and only allowed on one that does nothing"
+    },
+    {
+     "text": "Count of 1 with the yield",
+     "says": "kept",
+     "kind": "measured",
+     "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+     "note": "The warp may go again after 2 cycles, not 1"
+    },
+    {
+     "text": "Count of 1 without the yield",
+     "says": "kept",
+     "kind": "measured",
+     "source": "sass-isa/timing/law.json, sm_100a",
+     "note": "The warp may go again in the next cycle"
+    }
+   ]
+  },
+  {
+   "id": "barriers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Barriers of a warp",
+   "kind_of": "table",
+   "about": "Six flags for results that take an unknown time; an instruction can wait until any of them clear.",
+   "next": [
+    "pick"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 6,
+    "unit": "barriers",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+    "note": "Three bits name one, and 7 means none",
+    "by": "the authors of CUDA Explorer"
+   }
+  },
+  {
+   "id": "pick",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp scheduler",
+   "kind_of": "width",
+   "about": "Picks one ready warp each cycle and sends one instruction of it, for all its lanes.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "instructions a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "dual",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Two instructions together, and who goes first",
+   "kind_of": "rule",
+   "about": "Whether one scheduler ever sends two in a cycle, and which ready warp it takes.",
+   "cases": [
+    {
+     "text": "Any two instructions of a warp",
+     "says": "kept",
+     "kind": "measured",
+     "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+     "note": "Never together: no dual issue"
+    },
+    {
+     "text": "One instruction in each of the four partitions",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+     "note": "Each partition has a scheduler of its own"
+    },
+    {
+     "text": "Order in which ready warps are picked",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Not published for Blackwell. On an Ampere RTX A6000 Huerta and others saw it stay with one warp while it can go, then take the youngest"
+    }
+   ]
+  },
+  {
+   "id": "registers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Registers",
+   "kind_of": "table",
+   "about": "The values of every warp that is alive; how many one warp takes decides how many fit.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "by": "Chips and Cheese"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 512,
+    "unit": "registers of a whole warp",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "65,536 registers an SM, Table 34, over 4 partitions and 32 lanes"
+   }
+  },
+  {
+   "id": "uregs",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Uniform registers",
+   "kind_of": "table",
+   "about": "One value for the whole warp instead of one a lane: addresses, loop counts, descriptors.",
+   "next": [
+    "uniform"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 80,
+    "unit": "registers",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "UR0 to UR79"
+   }
+  },
+  {
+   "id": "banks",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Register banks",
+   "kind_of": "width",
+   "about": "Even registers are in one bank and odd ones in the other; three sources from one bank take a cycle longer.",
+   "next": [
+    "reuse"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "banks in a partition",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "reads of a bank a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "Each read more than the first from one bank costs a cycle"
+   }
+  },
+  {
+   "id": "reuse",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Reuse cache",
+   "kind_of": "table",
+   "about": "Keeps an operand that was just read, so the next instruction of the same warp needs no bank for it.",
+   "next": [
+    "fma_heavy",
+    "fma_lite",
+    "alu",
+    "xu",
+    "fp64",
+    "adu",
+    "uniform",
+    "cbu",
+    "memq",
+    "tensor",
+    "tc5",
+    "tma"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": 6,
+    "unit": "operands",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "One value for each of three operand places and two banks. The next instruction of any warp of the partition that reads the same place and bank replaces it"
+   }
+  },
+  {
+   "id": "constants",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Constants inside instructions",
+   "kind_of": "table",
+   "about": "Lets an instruction use a launch argument or a constant as an operand without a load.",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. 2 KB on Hopper and Ada (GemAtlas)."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   }
+  },
+  {
+   "id": "collect",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Operand collector",
+   "kind_of": "queue",
+   "about": "Would gather an instruction's operands before its unit starts.",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. Huerta and others found none on Ampere: conflicts of the banks are paid when the instruction is issued."
+   }
+  },
+  {
+   "id": "memq",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Queue to the shared units",
+   "kind_of": "queue",
+   "about": "Memory and other slow instructions wait here, so that the scheduler can go on.",
+   "next": [
+    "lsu",
+    "tex"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": null,
+    "unit": "instructions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. Huerta and others found four places on Ampere."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fma_heavy",
+   "name": "Float and integer multiply cores",
+   "about": "Multiply-add in float or whole numbers; the only half that multiplies whole numbers.",
+   "takes": [
+    "fp",
+    "mul",
+    "wide",
+    "dot",
+    "half"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. IMAD. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "To an instruction of its own side; 5 to the other side"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fma_lite",
+   "name": "Float-only cores",
+   "about": "Multiply-add in float only. With the other half, a partition starts one float instruction a cycle.",
+   "takes": [
+    "fp",
+    "half"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "Each half takes a float instruction every 2 cycles"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "To an instruction of its own side; 5 to the other side"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "alu",
+   "name": "Integer and logic unit",
+   "about": "Adds, shifts, logic, compares, moves, minimum and maximum.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "move",
+    "bits"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "2 cycles for one instruction of a warp. IADD3. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "To its own side; 5 to a multiply-add; 13 before a predicate can guard an instruction"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "xu",
+   "name": "Special function unit",
+   "about": "Reciprocals, square roots, sines, logarithms, bit counts and most conversions.",
+   "takes": [
+    "math",
+    "convert",
+    "count"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 8 cycles"
+   },
+   "latency": {
+    "value": 17,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "POPC"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fp64",
+   "name": "64-bit float unit",
+   "about": "64-bit float arithmetic at half the 32-bit rate.",
+   "takes": [
+    "double"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 2 cycles"
+   },
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "DFMA, DADD and DMUL"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "lsu",
+   "name": "Load and store units",
+   "about": "Loads, stores and atomics on device, shared and local memory.",
+   "takes": [
+    "load",
+    "load64",
+    "load128",
+    "store",
+    "shared",
+    "shared64",
+    "shared128",
+    "atomic",
+    "shuffle"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "The timing table gives the rate for a whole SM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "32-bit loads; half of that for 64 and a quarter for 128 bits"
+   },
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A 32-bit load that L1 answers; 23 from shared memory"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "adu",
+   "name": "Constant and address unit",
+   "about": "Loads of constants with an address worked out at run time, and barriers of a block.",
+   "takes": [
+    "const",
+    "sync"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "The timing table gives the rate for a whole SM"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "LDC and S2UR"
+   },
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "LDC; 35 for S2UR"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "uniform",
+   "name": "Uniform unit",
+   "about": "Work that is the same for all lanes of a warp, done once.",
+   "takes": [
+    "uniform"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 2 cycles; plain moves every cycle"
+   },
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "To another uniform instruction; 8 to an address that a load takes from it"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "cbu",
+   "name": "Branch unit",
+   "about": "Branches, calls, and splitting and joining lanes.",
+   "takes": [
+    "branch"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "latency": {
+    "value": 10.56,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A branch that is taken. Splitting and joining around code that all lanes run costs 15.1"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tensor",
+   "name": "Tensor core, for one warp",
+   "about": "Small matrix multiplies on registers, as older chips do them.",
+   "takes": [
+    "matrix",
+    "matrix8"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "HMMA.16816, one every 8 cycles"
+   },
+   "latency": {
+    "value": 15,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "To an instruction that reads the result, and to the next one that adds to it"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tc5",
+   "name": "Tensor cores, for a block",
+   "about": "tcgen05: all four work on one product, with sums in tensor memory. The warp that asks goes on at once.",
+   "takes": [
+    "block16",
+    "block8",
+    "block4"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-b200-keeping-the-cuda-juggernaut",
+    "by": "Chips and Cheese"
+   },
+   "rate": {
+    "value": 0.015625,
+    "unit": "products of 128 x 128 x 16 a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "max(39, 256/4, 128/2) = 64 cycles, by the cost the guide gives"
+   },
+   "latency": {
+    "value": 168,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "104 + N/2 for 128 columns, with the commit"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tma",
+   "name": "Tensor memory accelerator",
+   "about": "Copies a box of a tensor between device and shared memory; the warp goes on at once.",
+   "takes": [
+    "copy"
+   ],
+   "count": {
+    "value": null,
+    "unit": "in an SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "rate": {
+    "value": null,
+    "unit": "copies a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. By bytes an SM gets 125 to 126.8 a cycle."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it. 170 more than a load on Hopper (Luo and others)."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tex",
+   "name": "Texture units",
+   "about": "Reads with filtering from textures and surfaces.",
+   "takes": [
+    "texture"
+   ],
+   "count": {
+    "value": null,
+    "unit": "in an SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   }
+  },
+  {
+   "id": "finish",
+   "core": "sm",
+   "stage": "end",
+   "name": "Result written",
+   "kind_of": "rule",
+   "about": "The result goes to its bank. A barrier clears when it is there; for the rest the compiler's count has already allowed for it.",
+   "next": [
+    "leave"
+   ],
+   "cases": [
+    {
+     "text": "Results that share a cycle for one bank",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "No measurement separates writes from reads"
+    }
+   ]
+  },
+  {
+   "id": "leave",
+   "core": "sm",
+   "stage": "end",
+   "name": "Warp finished, block replaced",
+   "kind_of": "rule",
+   "about": "A new block needs places, registers and shared memory for all its warps at once.",
+   "cases": [
+    {
+     "text": "Room for a new block",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+     "note": "32 blocks and 64 warps an SM at most, and registers, shared memory and tensor memory for the whole block"
+    },
+    {
+     "text": "Cycles between a block's end and the next one's start",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Not published, and not timed here"
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "sm",
+   "name": "Add",
+   "example": "IADD3 R0, R1, R2, RZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "shift",
+   "core": "sm",
+   "name": "Shift",
+   "example": "SHF.L.U32 R0, R1, 0x2, RZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "bits",
+   "core": "sm",
+   "name": "Logic",
+   "example": "LOP3.LUT R0, R1, R2, RZ, 0x3c, !PT",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "flags",
+   "core": "sm",
+   "name": "Compare",
+   "example": "ISETP.GE.AND P0, PT, R0, R1, PT",
+   "latency": {
+    "value": 13,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "Before an instruction the result guards; 4 where it is read as a value"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "move",
+   "core": "sm",
+   "name": "Move",
+   "example": "MOV R0, R1",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "mul",
+   "core": "sm",
+   "name": "Multiply, whole numbers",
+   "example": "IMAD R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "wide",
+   "core": "sm",
+   "name": "Multiply to 64 bits",
+   "example": "IMAD.WIDE R0, R2, R3, R4",
+   "latency": {
+    "value": 6,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "At most; the high half takes a cycle more"
+   },
+   "rate": {
+    "value": 1.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 4 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "fp",
+   "core": "sm",
+   "name": "Multiply-add, 32-bit float",
+   "example": "FFMA R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "5 to an integer instruction"
+   },
+   "rate": {
+    "value": 4.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every cycle; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "half",
+   "core": "sm",
+   "name": "Two 16-bit float multiply-adds a lane",
+   "example": "HFMA2 R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. It fills both halves, so FP16 gives no more than FP32. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "dot",
+   "core": "sm",
+   "name": "Dot product of 8-bit numbers",
+   "example": "IDP.4A.S8.S8 R0, R1, R2, R3",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "measured/data/isa/sm_100a/throughput.json",
+    "when": "2026-07-25",
+    "on": "NVIDIA B200",
+    "by": "the authors of CUDA Explorer",
+    "note": "One partition starts one every 2 cycles; four partitions. Slope of a straight line through loops of 16, 32 and 64 copies; no spread is kept"
+   }
+  },
+  {
+   "id": "math",
+   "core": "sm",
+   "name": "Reciprocal, root, sine",
+   "example": "MUFU.RCP R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Only POPC of this unit was timed, 17 cycles."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 8 cycles in each partition"
+   }
+  },
+  {
+   "id": "count",
+   "core": "sm",
+   "name": "Count or find bits",
+   "example": "POPC R0, R1",
+   "latency": {
+    "value": 17,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 8 cycles in each partition"
+   }
+  },
+  {
+   "id": "convert",
+   "core": "sm",
+   "name": "Conversion",
+   "example": "F2I.TRUNC R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Only POPC of this unit was timed, 17 cycles."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 8 cycles in each partition; to and from 8 and 16 bits other instructions take 2"
+   }
+  },
+  {
+   "id": "double",
+   "core": "sm",
+   "name": "Multiply-add, 64-bit float",
+   "example": "DFMA R0, R2, R4, R6",
+   "latency": {
+    "value": 8,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 2 cycles in each partition"
+   }
+  },
+  {
+   "id": "load",
+   "core": "sm",
+   "name": "Load, L1 answers",
+   "example": "LDG.E R0, [R2.64]",
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 1.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every cycle. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "load64",
+   "core": "sm",
+   "name": "Load of 64 bits, L1 answers",
+   "example": "LDG.E.64 R0, [R2.64]",
+   "latency": {
+    "value": 34,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 2 cycles. One every 2 cycles; one warp alone every 4"
+   }
+  },
+  {
+   "id": "load128",
+   "core": "sm",
+   "name": "Load of 128 bits, L1 answers",
+   "example": "LDG.E.128 R0, [R4.64]",
+   "latency": {
+    "value": 40,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 4 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "store",
+   "core": "sm",
+   "name": "Store",
+   "example": "STG.E [R2.64], R0",
+   "latency": {
+    "value": 13,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "Until its registers may be written again; a store has no result"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "32 bytes a cycle to L2, and a warp of single words is 128"
+   }
+  },
+  {
+   "id": "shared",
+   "core": "sm",
+   "name": "Load from shared memory",
+   "example": "LDS R0, [R1]",
+   "latency": {
+    "value": 23,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 1.0,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every cycle. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "shared64",
+   "core": "sm",
+   "name": "Load of 64 bits from shared memory",
+   "example": "LDS.64 R0, [R1]",
+   "latency": {
+    "value": 26,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 2 cycles. One every 2 cycles; one warp alone every 4"
+   }
+  },
+  {
+   "id": "shared128",
+   "core": "sm",
+   "name": "Load of 128 bits from shared memory",
+   "example": "LDS.128 R0, [R1]",
+   "latency": {
+    "value": 32,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "The table calls it inferred"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 4 cycles. One every 4 cycles; one warp alone every 8"
+   }
+  },
+  {
+   "id": "atomic",
+   "core": "sm",
+   "name": "Atomic on global memory",
+   "example": "ATOMG.ADD R0, [R2], R1",
+   "latency": {
+    "value": 558,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "The middle of 530 to 585, for one that returns the old value"
+   },
+   "rate": {
+    "value": 0.85,
+    "unit": "atomics a cycle on one word, the whole chip",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "0.8 to 0.9"
+   }
+  },
+  {
+   "id": "const",
+   "core": "sm",
+   "name": "Constant, indexed",
+   "example": "LDC R0, c[0x3][R1]",
+   "latency": {
+    "value": 25,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 2 cycles. A value of the timing table, which gives no spread and no day"
+   }
+  },
+  {
+   "id": "sync",
+   "core": "sm",
+   "name": "Barrier of a block",
+   "example": "BAR.SYNC.DEFER_BLOCKING 0x0",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   }
+  },
+  {
+   "id": "branch",
+   "core": "sm",
+   "name": "Branch",
+   "example": "BRA 0x100",
+   "latency": {
+    "value": 10.56,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "When it is taken; no spread is given"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   }
+  },
+  {
+   "id": "shuffle",
+   "core": "sm",
+   "name": "Trade values between lanes",
+   "example": "SHFL.IDX PT, R0, R1, R2, R3",
+   "latency": {
+    "value": 26,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "24 with a fixed lane; the table calls it inferred"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "4 cycles for one warp with one operand in a register, taken as shared by the SM"
+   }
+  },
+  {
+   "id": "uniform",
+   "core": "sm",
+   "name": "Uniform add",
+   "example": "UIADD3 UR4, UR5, 0x1, URZ",
+   "latency": {
+    "value": 4,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 2 cycles in each partition"
+   }
+  },
+  {
+   "id": "matrix",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, one warp",
+   "example": "HMMA.16816.F32 R0, R4, R8, R0",
+   "latency": {
+    "value": 15,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 8 cycles in each partition: 1,024 multiply-adds a cycle"
+   }
+  },
+  {
+   "id": "matrix8",
+   "core": "sm",
+   "name": "Matrix 16x8x32, INT8, one warp",
+   "example": "IMMA.16832.S8.S8",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "The timing table marks it as unknown."
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_100a",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA B200",
+    "note": "One every 8 cycles in each partition"
+   }
+  },
+  {
+   "id": "block16",
+   "core": "sm",
+   "name": "Matrix 128x128x16, BF16, a block",
+   "example": "tcgen05.mma.cta_group::1.kind::f16",
+   "latency": {
+    "value": 168,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "104 + N/2 cycles for 128 columns, with the commit"
+   },
+   "rate": {
+    "value": 0.015625,
+    "unit": "of these a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "64 cycles for 128 x 128 x 16, the same for every type"
+   }
+  },
+  {
+   "id": "block8",
+   "core": "sm",
+   "name": "Matrix 128x128x32, FP8, a block",
+   "example": "tcgen05.mma.cta_group::1.kind::mxf8",
+   "latency": {
+    "value": 168,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "104 + N/2 cycles for 128 columns, with the commit"
+   },
+   "rate": {
+    "value": 0.015625,
+    "unit": "of these a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "64 cycles for 128 x 128 x 32, the same for every type"
+   }
+  },
+  {
+   "id": "block4",
+   "core": "sm",
+   "name": "Matrix 128x128x64, FP4, a block",
+   "example": "tcgen05.mma.cta_group::1.kind::mxf4",
+   "latency": {
+    "value": 168,
+    "unit": "cycles",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "104 + N/2 cycles for 128 columns, with the commit"
+   },
+   "rate": {
+    "value": 0.015625,
+    "unit": "of these a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "studio/kerneltools/python/kerneltools/guides/b200.md",
+    "note": "64 cycles for 128 x 128 x 64, the same for every type"
+   }
+  },
+  {
+   "id": "copy",
+   "core": "sm",
+   "name": "Copy a box of a tensor",
+   "example": "UTMALDG.2D",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   }
+  },
+  {
+   "id": "texture",
+   "core": "sm",
+   "name": "Texture read",
+   "example": "TEX",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's datasheet and tuning guide, the microbenchmark paper, Chips and Cheese and this repository don't give it."
+   }
+  }
+ ]
+}
