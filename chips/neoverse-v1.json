@@ -609,18 +609,22 @@
    "next": "ram",
    "about": "On the mesh, one for all cores.",
    "size": {
-    "value": null,
+    "value": 32,
     "unit": "MB",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
-    "note": "Each maker chooses its own. They don't give Graviton 3's."
+    "by": "Chips and Cheese",
+    "note": "Each maker chooses its own. In a picture.",
+    "on": "Graviton 3"
    },
    "latency": {
-    "value": null,
-    "unit": "ns",
-    "kind": "unknown",
+    "value": 63,
+    "unit": "cycles",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
-    "note": "Only in a picture: much shorter than on Ampere Altra, and about the same as Ice Lake's."
+    "by": "Chips and Cheese",
+    "note": "63 to 80. In a picture.",
+    "on": "Graviton 3"
    }
   },
   {
@@ -719,11 +723,13 @@
    "stage": "front",
    "about": "Remembers where each call came from.",
    "size": {
-    "value": null,
+    "value": 14,
     "unit": "calls",
-    "kind": "unknown",
-    "source": "https://documentation-service.arm.com/static/64be968738511951cb7a087a",
-    "note": "Arm's manual says that there is one and not how deep it is."
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "note": "With a question mark, in a picture.",
+    "on": "Graviton 3"
    }
   },
   {
@@ -986,11 +992,13 @@
    ],
    "file": "int",
    "size": {
-    "value": null,
+    "value": 148,
     "unit": "registers",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
-    "note": "Only in a picture. They say that it suits a reorder buffer of 256."
+    "by": "Chips and Cheese",
+    "note": "Free for work in flight, of about 180. In a picture.",
+    "on": "Graviton 3"
    }
   },
   {
@@ -1224,12 +1232,12 @@
    ],
    "about": "Where loads and stores wait: one for each of the three units.",
    "size": {
-    "value": 54,
+    "value": 57,
     "unit": "ops",
-    "kind": "documented",
+    "kind": "modelled",
     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
     "by": "Chips and Cheese",
-    "note": "For all together, and they aren't sure. 28 for stores.",
+    "note": "34 for the unit that only loads, 23 for the two that take both. In a picture; their text has 54, and says they aren't sure.",
     "on": "Graviton 3"
    }
   },
@@ -1253,11 +1261,13 @@
     "retired"
    ],
    "size": {
-    "value": null,
+    "value": 140,
     "unit": "loads",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
-    "note": "They call it large and show it only in a picture."
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Graviton 3"
    }
   },
   {
@@ -1278,11 +1288,53 @@
     "written"
    ],
    "size": {
-    "value": null,
+    "value": 66,
     "unit": "stores",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
-    "note": "Only in a picture."
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Graviton 3"
+   }
+  },
+  {
+   "id": "regs_pred",
+   "name": "Predicate registers",
+   "kind_of": "table",
+   "stage": "middle",
+   "about": "The same for the masks of SVE.",
+   "size": {
+    "value": 42,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "note": "Free for work in flight, of about 58. In a picture.",
+    "on": "Graviton 3"
+   }
+  },
+  {
+   "id": "jumps",
+   "name": "Branches in flight",
+   "kind_of": "queue",
+   "stage": "back",
+   "about": "Branches until they are final.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 56,
+    "unit": "branches",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2022/05/29/graviton-3-first-impressions/",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Graviton 3"
    }
   },
   {

@@ -1020,7 +1020,10 @@
    "kind_of": "queue",
    "stage": "middle",
    "next": [
-    "wait_int"
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
    ],
    "about": "Registers for results that aren't final yet.",
    "takes": [
@@ -1054,7 +1057,10 @@
    "kind_of": "queue",
    "stage": "middle",
    "next": [
-    "wait_int"
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3"
    ],
    "about": "The same for the results of compares.",
    "takes": [
@@ -1113,22 +1119,153 @@
    }
   },
   {
-   "id": "wait_int",
-   "name": "Whole-number schedulers",
-   "kind_of": "table",
+   "id": "wait_int0",
+   "name": "Whole-number scheduler 0",
+   "kind_of": "queue",
    "stage": "back",
    "next": [
     "b",
-    "s",
+    "s"
+   ],
+   "about": "Where whole-number work waits. It feeds one branch unit and one simple unit.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Yitian 710, same N2 core"
+   }
+  },
+  {
+   "id": "wait_int1",
+   "name": "Whole-number scheduler 1",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "b",
+    "s"
+   ],
+   "about": "The same for the other two.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 20,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Yitian 710, same N2 core"
+   }
+  },
+  {
+   "id": "wait_int2",
+   "name": "Whole-number scheduler 2",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
     "m"
    ],
-   "about": "Where whole-number work waits. There are several, one for each kind of unit.",
+   "about": "Where work for one of the units that multiply waits.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "div"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
    "size": {
-    "value": null,
+    "value": 22,
     "unit": "ops",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
-    "note": "Chips and Cheese show their sizes only in a picture."
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Yitian 710, same N2 core"
+   }
+  },
+  {
+   "id": "wait_int3",
+   "name": "Whole-number scheduler 3",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "m"
+   ],
+   "about": "The same for the other one.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "adds",
+    "mul",
+    "mulh",
+    "div"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 18,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Yitian 710, same N2 core"
+   }
+  },
+  {
+   "id": "wait_mem",
+   "name": "Load and store schedulers",
+   "kind_of": "table",
+   "stage": "back",
+   "next": [
+    "l01",
+    "l2"
+   ],
+   "about": "Where loads and stores wait for their address.",
+   "size": {
+    "value": 37,
+    "unit": "ops",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
+    "by": "Chips and Cheese",
+    "note": "28 for the units that take both, 9 for the one that only loads. In a picture.",
+    "on": "Yitian 710, same N2 core"
    }
   },
   {
@@ -1142,11 +1279,13 @@
    ],
    "about": "Holds vector work when the schedulers are full, so that the rest can go on.",
    "size": {
-    "value": null,
+    "value": 14,
     "unit": "ops",
-    "kind": "unknown",
+    "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-n2-cortex-a710-for-servers",
-    "note": "Chips and Cheese found it, and count it into the 30 for each pipe. With it about 52 vector ops wait in all."
+    "by": "Chips and Cheese",
+    "note": "About, in a picture. With it about 52 vector ops wait in all.",
+    "on": "Yitian 710, same N2 core"
    }
   },
   {
