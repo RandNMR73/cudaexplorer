@@ -40,8 +40,17 @@ def plan(source, target, lang, function):
     p = c.plan(source, _target(target, lang), lang, function)
     scaled = p["said_n"] or p["free"] or any(x["is_size"] for x in p["numbers"]) or any(re.search(r"\bn\b", v) for v in p["given"].values())
     unit = "#define main em_users_main\n#line 1\n" + p["source"].rstrip() + "\n" + (CALLS / "em.h").read_text() + "\n".join(x for x in c.adapter(p, lang).splitlines() if not x.startswith("#include"))
-    return {"params": [], "n": p["n"], "flops": p["flops"], "tolerance": p["tolerance"], "reference": p["reference"], "unknown": p["unknown"], "call": p, "scaled": bool(scaled), "several": not scaled or sum(x["is_size"] or x["name"] == "n" for x in p["numbers"]) > 1, "function": p["function"],
+    got = {"params": [], "n": p["n"], "flops": p["flops"], "tolerance": p["tolerance"], "reference": p["reference"], "unknown": p["unknown"], "call": p, "scaled": bool(scaled), "several": not scaled or sum(x["is_size"] or x["name"] == "n" for x in p["numbers"]) > 1, "function": p["function"],
             "symbol": p["symbol"], "source": p["source"], "unit": unit + "\n", "says": p["says"], "functions": p["functions"], "line": p["line"]}
+    import fits
+    where = fits.leaves(got, fits.of_target(target))
+    return {**got, "says": " ".join(filter(None, [got["says"], p["free"] and fits.another(p["n"]), where])), "leaves": where}
+
+
+def said(p, n, chip=None):
+    """What was made up for a call of this size. When nobody chose the size: how to, and which ones leave each cache of the chip (a file's id in chips/, or this Mac's)."""
+    import fits
+    return " ".join(filter(None, [sized(p, n)["says"], n == p["n"] and p["call"]["free"] and fits.another(n), n == p["n"] and fits.leaves(p, chip)]))
 
 
 def names(source):

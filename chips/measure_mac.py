@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cli  # noqa: E402
+import elsewhere  # noqa: E402
 
 ask, ROOT = cli.ask, Path(__file__).resolve().parents[1]
 PIECE = 6              # points asked at once
@@ -147,7 +148,7 @@ def instructions(c, unit, core, rows, timing, engine, set_):
         lat = [x[core] for x in f.get("lat", []) if core in x and not x.get("atmost") and x.get("data") != "hard"]
         for what, got, unit_of, turn in ((f"{name}, latency", max(lat) if lat else None, "cycles", lambda v: v), (f"{name}, started a cycle", f.get("each", {}).get(core), "a cycle", lambda v: 1 / v)):
             if not got:
-                c.unknown(unit, what, "Its time didn't settle, or it writes nothing another instruction can wait for.", source)
+                c.unknown(unit, what, "Its time didn't settle, or it writes nothing another instruction can wait for." + ELSEWHERE_SAID.get(("_".join(timing["chip"].lower().split()), what), ""), source)
                 continue
             ends = sorted((turn(got[0]), turn(got[0] * (1 + got[1]))))
             c.fact(unit, what, round(turn(got[0]), 3), unit_of, "measured", source, spread=[round(min(ends[0], round(turn(got[0]), 3)), 3), round(max(ends[1], round(turn(got[0]), 3)), 3)], note="The best sample; the spread goes to the middle one.", **where, **link)
@@ -256,12 +257,45 @@ def make(asked):
         c.curve("memory", "Load latency by size, in random order", "load", core)
         c.curve("memory", "Read by one core, by size", "read", core, "bytes/cycle", lambda v: 128 / v)
         c.curve("memory", "Written by one core, by size", "write", core, "bytes/cycle", lambda v: 128 / v)
-    c.unknown("slc", "Size", "Apple doesn't state it, and macOS doesn't report it. Sizes just beyond L2 are a little quicker than memory, but that doesn't give a size.")
+    if mac["id"] not in PUBLISHED:
+        c.unknown("slc", "Size", "Apple doesn't state it, and macOS doesn't report it. Sizes just beyond L2 are a little quicker than memory, but that doesn't give a size.")
     return {"id": mac["id"], "name": mac["name"], "maker": "Apple", "kind": "cpu", "page": "/cpu/", "die": mac["id"].replace("apple_", "die-").replace("_", ""), "isa": "arm64", "about": "Cycles are the core's own, counted by macOS for the thread that ran. Times that other programs could disturb were asked again until they agreed, or left out.",
             "units": c.units, "facts": c.facts, "curves": c.curves}
 
 
 SPECS = "https://support.apple.com/en-us/118552"
+NEWS = "https://www.apple.com/newsroom/2023/10/apple-unveils-m3-m3-pro-and-m3-max-the-most-advanced-chips-for-a-personal-computer/"
+FLOP, SLAP, FETCH, ORANGES = "http://yuval.yarom.org/pdfs/KimCGY25.pdf", "https://predictors.fail/files/SLAP.pdf", "https://gofetch.fail/files/gofetch.pdf", "https://arxiv.org/pdf/2502.05317"
+IENFLOW = "https://craft.cs.tsinghua.edu.cn/papers/iEnFlow_full.pdf"
+# What others published about a chip and nothing here measures: unit, name, value, its unit, page, note. None of it was run on this Mac.
+PUBLISHED = {"apple_m3": [
+    (None, "Process", "3 nm", None, NEWS, None),
+    (None, "Transistors", 25e9, "transistors", NEWS, None),
+    ("p_front", "History of jumps the predictor keeps", 120, "jumps", IENFLOW, "By the iEnFlow paper: where they went. A second one holds where the last 28 came from. Measured here with one loop: 112."),
+    ("e_front", "History of jumps the predictor keeps", 60, "jumps", IENFLOW, "By the iEnFlow paper: where they went. A second one holds where the last 16 came from. Measured here with one loop: 56."),
+    ("p_ls", "Same values before a load's value is guessed", 250, "loads", FLOP, "By the FLOP paper: about, of one instruction. Efficiency cores don't guess."),
+    ("p_ls", "Loads whose value it can guess at once", 72, "loads", FLOP, "By the FLOP paper."),
+    ("p_ls", "Guesses a load's address", "yes", None, SLAP, "By the SLAP paper: when one load instruction moves on by the same step each time. Efficiency cores don't."),
+    ("p_ls", "Prefetcher that follows pointers", "yes", None, FETCH, "By the GoFetch paper: it acts as on the M2. Constant-time mode (DIT) turns it off, which it doesn't on the M1 and M2."),
+    ("gpu", "Clock", 1.38, "GHz", ORANGES, "By the paper Apple vs. Oranges."),
+    ("gpu", "32-bit operations", 3530, "billion a second", ORANGES, "By the paper Apple vs. Oranges: the most ten cores could do."),
+    ("gpu", "Multiplying matrices of 32-bit numbers", 2470, "billion operations a second", ORANGES, "By the paper Apple vs. Oranges, with Apple's own shaders."),
+    ("slc", "Size", 8 << 20, "bytes", "https://jia.je/hardware/2024/12/26/apple-m1/", "By Apple's CPU optimization guide, as quoted by Jiajie Chen. macOS doesn't report it. Measured here, sizes just beyond L2 are a little quicker than memory, but that doesn't give a size.")]}
+# What should be known about a chip and isn't.
+OPEN = {"apple_m3": [
+    ("p_front", "Cache of decoded instructions"),
+    ("p_front", "Loop buffer"),
+    ("p_core", "Writing part of a register"),
+    ("p_core", "Denormal numbers"),
+    ("p_core", "Clock under heavy vector work"),
+    ("p_ls", "Load or store across a line or a page"),
+    ("p_ls", "Slowdown with addresses 16 KB apart"),
+    ("p_ls", "Misses in flight at once"),
+]}
+NOBODY = "Not timed here yet, and none of the pages read for this chip gives it."
+# Where nothing was measured: what the pages that were read say.
+ELSEWHERE_SAID = {("apple_m3", "Vector load, latency"): " No page read gives it for the M3. On an M1's performance core it appears to be 5 cycles, says ocxtal.",
+        ("apple_m3", "Store, latency"): " What a store costs shows only when a load reads it back, which stands here as its own fact."}
 
 
 def documented(c, id):
@@ -278,8 +312,12 @@ def documented(c, id):
     m = ask.re.search(r'"gpu-core-count" = (\d+)', cores)
     if m:
         c.fact("gpu", "Cores in this Mac", int(m[1]), None, "documented", "ioreg -rc AGXAccelerator -d1", note="The same chip is sold with fewer.")
-    c.unknown("gpu", "Latencies and rates", "Nothing here measures Apple's GPU yet.")
-    c.unknown("ane", "Latencies and rates", "Apple gives no way to time single steps of it.")
+    c.unknown("gpu", "Latencies and rates", "Nothing here measures Apple's GPU yet." + (" Philip Turner's metal-benchmarks end with the M2." if id == "apple_m3" else ""))
+    c.unknown("ane", "Latencies and rates", "Apple gives no way to time single steps of it." + (" maderix timed whole jobs, on an M4." if id == "apple_m3" else ""))
+    for unit, name, value, unit_of, page, note in PUBLISHED.get(id, []):
+        c.fact(unit, name, value, unit_of, "documented", page, note=note)
+    for unit, name in OPEN.get(id, []):
+        c.unknown(unit, name, NOBODY)
 
 
 def pieces(q, core):
@@ -338,7 +376,7 @@ def main():
         sys.exit(f"--again forgets every answer, so each turn would start over. To begin afresh in turns, move {kept} away first.")
     first = sys.argv[sys.argv.index("--first") + 1].split(",") if "--first" in sys.argv else []
     left, any_ = (0, True) if "--write" in sys.argv else measure(mac, asked, keep, "--turn" in sys.argv, first)
-    doc = make(asked)
+    doc = elsewhere.several(elsewhere.fill(make(asked)))
     out = ROOT / f"chips/{mac['id']}.json"
     one = lambda rows: "[\n" + ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows) + "\n ]"  # noqa: E731
     head = {k: v for k, v in doc.items() if k not in ("units", "facts", "curves")}

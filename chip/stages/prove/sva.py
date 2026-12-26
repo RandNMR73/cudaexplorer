@@ -206,9 +206,10 @@ def written(ident, kind, clock, off, body) -> tuple[str, str]:
     return f"{' '.join(out)} always @({clock}) if ({alive}) {test}", note
 
 
-def read(files: dict, headers=()) -> tuple[dict, list[Prop]]:
-    """(the copies, name -> text; every property) of a design's files, name -> text. `headers` are the texts of files that may be included."""
-    copies, props, known = {}, [], macros([*headers, *files.values()])
+def read(files: dict, headers=(), every=False) -> tuple[dict, list[Prop]]:
+    """(the copies, name -> text; every property) of a design's files, name -> text. `headers` are the texts of files that may be included. With `every`, macros that hold
+    a plain assert are spelled out too, not only those that Yosys would refuse."""
+    copies, props, known = {}, [], macros([*headers, *files.values()], every)
     for name, text in files.items():
         copies[name] = one(name, spelled_out(text, known), props)
     return copies, props
@@ -217,13 +218,13 @@ def read(files: dict, headers=()) -> tuple[dict, list[Prop]]:
 DEFINE = re.compile(r"^[ \t]*`define[ \t]+(\w+)(\([^)\n]*\))?((?:[^\n]*\\\r?\n)*[^\n]*)", re.M)
 
 
-def macros(texts) -> dict:
+def macros(texts, every=False) -> dict:
     """Name -> (arguments, text) of each macro that holds a property with a clock or a sequence, which Yosys would refuse where it is used."""
     out, twice = {}, set()
     for text in texts:
         for m in DEFINE.finditer(text):
             body = re.sub(r"\\\r?\n", " ", bare(m[3]))
-            if re.search(r"\b(assert|assume|cover|restrict)\s+property\b", body):
+            if re.search(r"\b(assert|assume|cover|restrict)\b\s*" + (r"(\(|property\b|final\b|#)" if every else r"property\b"), body):
                 got = ([a.split("=")[0].strip() for a in m[2][1:-1].split(",")] if m[2] else None, body.strip())
                 if out.setdefault(m[1], got) != got:
                     twice.add(m[1])

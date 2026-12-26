@@ -1,0 +1,218 @@
+{
+ "above 4096": {
+  "cycles": 2.857,
+  "spread": 4.00496081145846e-06,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "above 200000": {
+  "cycles": 9.825,
+  "spread": 0.002513480888588522,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "rare 4096": {
+  "cycles": 1.529,
+  "spread": 0.0003935097703923498,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "rare 200000": {
+  "cycles": 1.479,
+  "spread": 0.0009434432805450329,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "ladder 4096": {
+  "cycles": 4.469,
+  "spread": 0.00040037835327541934,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "ladder 200000": {
+  "cycles": 12.149,
+  "spread": 0.02707215427329216,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "pack 4096": {
+  "cycles": 2.865,
+  "spread": 0.004379555240119869,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "pack 200000": {
+  "cycles": 9.774,
+  "spread": 0.0030381174005501247,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "bits 4096": {
+  "cycles": 6.468,
+  "spread": 0.0011701549157712584,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "bits 200000": {
+  "cycles": 19.118,
+  "spread": 0.015358979448742684,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "gcds 4096": {
+  "cycles": 7.416,
+  "spread": 0.0007844896367632935,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "gcds 200000": {
+  "cycles": 46.191,
+  "spread": 0.020053914996418152,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "words 4096": {
+  "cycles": 1.69,
+  "spread": 0.0002764945234334751,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "words 200000": {
+  "cycles": 3.27,
+  "spread": 0.012347198450331805,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "steps 4096": {
+  "cycles": 2.669,
+  "spread": 0.0027843727836760652,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "steps 200000": {
+  "cycles": 11.793,
+  "spread": 0.01011420881838941,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "clip 4096": {
+  "cycles": 2.161,
+  "spread": 0.0005782081725973464,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "clip 200000": {
+  "cycles": 6.539,
+  "spread": 0.021955266679411202,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "zeros 4096": {
+  "cycles": 1.913,
+  "spread": 0.00013209256049714655,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "zeros 200000": {
+  "cycles": 6.554,
+  "spread": 0.00616529020198745,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "every 4096": {
+  "cycles": 2.007,
+  "spread": 0.00014020152900460716,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "every 200000": {
+  "cycles": 2.004,
+  "spread": 0.000451588074332395,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "digits 4096": {
+  "cycles": 5.064,
+  "spread": 0.009472046765123523,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ },
+ "digits 200000": {
+  "cycles": 8.456,
+  "spread": 0.01443906707780363,
+  "notes": [
+   "Each sample starts from the same data, and the calls inside one go on from what the last call left."
+  ],
+  "when": "2026-12-24",
+  "on": "Apple M3"
+ }
+}

@@ -1,0 +1,18 @@
+==PROF== Connected to process 100 (made_up)
+==PROF== Disconnected from process 100
+"ID","Process ID","Process Name","Host Name","Kernel Name","Context","Stream","Block Size","Grid Size","Device","CC","Section Name","Metric Name","Metric Unit","Metric Value","Rule Name","Rule Type","Rule Description","Estimated Speedup Type","Estimated Speedup"
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","GPU Speed Of Light Throughput","Elapsed Cycles","cycle","1,000,000","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","GPU Speed Of Light Throughput","SM Active Cycles","cycle","980,000","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","GPU Speed Of Light Throughput","Duration","nsecond","1,000,000","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","GPU Speed Of Light Throughput","Memory Throughput","%","85.00","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","GPU Speed Of Light Throughput","DRAM Throughput","%","85.00","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Memory Workload Analysis","Memory Throughput","byte/second","200,000,000,000","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Memory Workload Analysis","L1/TEX Hit Rate","%","20","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Memory Workload Analysis","L2 Hit Rate","%","30","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Scheduler Statistics","One or More Eligible","%","10.00","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Warp State Statistics","Avg. Not Predicated Off Threads Per Warp","","32","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Warp State Statistics","Stall Long Scoreboard","inst","45.0","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Warp State Statistics","Stall Wait","inst","5.0","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Warp State Statistics","Stall Not Selected","inst","1.0","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Occupancy","Achieved Occupancy","%","75","","","","",""
+"0","100","made_up","127.0.0.1","void scale<float>(float *, const float *, int)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","WarpStateStats","","","","CPIStall","OPT","On average, each warp of this kernel waits for memory. Made up.","global","80.0"

@@ -147,6 +147,42 @@ class Rules(unittest.TestCase):
         self.assertEqual({q["id"]: q["most"] for q in fits["queues"] if q["id"] in ("s1", "s2")}, {"s1": 6, "s2": 6})
         self.assertGreater(full["cycles"], fits["cycles"])
 
+    def test_a_class_that_keeps_its_unit(self):
+        """`holds` in the class or in the entry, and the unit's own rate without it, on an out-of-order core and on one that starts in order."""
+        slow = {**TOY, "work": [{**w, "holds": v(5)} if w["id"] == "mul" else w for w in TOY["work"]]}
+        for order in (None, "in"):
+            ways = [({**c, "cores": [{"id": "a", "order": order}]}, ops, want) for c, ops, want in (
+                (TOY, [op("mul", defs="x1")], 1), (slow, [op("mul", defs="x1")], 5), (slow, [op("mul", defs="x1", holds=2)], 2), (TOY, [op("fp", defs="v1", holds=4), op("fp", defs="v2")], 5))]
+            for chip, ops, want in ways:
+                self.assertAlmostEqual(model.run(chip, "a", [dict(x) for x in ops], 60)["cycles"], want, delta=.1)
+                self.assertEqual(max(x["cycles"] for x in model.least(chip, "a", ops)), want)
+
+    def test_an_unknown_number_of_units_is_said(self):
+        says = lambda got: [t for t in got["left_out"] if "how many there are isn't known" in t]  # noqa: E731
+        self.assertEqual(len(says(go([op("mul", defs=f"x{i}") for i in range(3)]))), 1)
+        self.assertTrue(says(go([op("mul", defs=f"x{i}") for i in range(3)]))[0].startswith("mulu:"))
+        self.assertEqual(says(go([op("mul", "x1", "x1")])), [])                 # a chain: nothing waits for the unit
+        known = {**TOY, "pipeline": [{**p, "count": v(1)} if p["id"] == "mulu" else p for p in TOY["pipeline"]]}
+        self.assertEqual(says(model.run(known, "a", [op("mul", defs=f"x{i}") for i in range(3)], 60)), [])
+        inorder = {**TOY, "cores": [{"id": "a", "order": "in"}]}
+        self.assertEqual(len(says(model.run(inorder, "a", [op("mul", defs=f"x{i}") for i in range(3)], 60))), 1)
+
+    def test_a_late_adder(self):
+        """An add may start with the add it needs, in a second adder a cycle later down the pipe, and then its own result is a cycle later too."""
+        feeds = {"int": [{"to": ["int"], "latency": v(0), "later": v(1)}], "load": [{"to": ["int"], "latency": v(1), "later": v(1)}]}
+        work = [{**w, **({"feeds": feeds[w["id"]]} if w["id"] in feeds else {}), **({"latency": v(2)} if w["id"] == "load" else {})} for w in TOY["work"]]
+        chip = {**TOY, "work": work, "cores": [{"id": "a", "order": "in"}], "pipeline": [{**p, "width": v(2)} if p["id"] == "decode" else p for p in TOY["pipeline"] if p["id"] not in ("sched", "lsq", "fpq")]}
+        run = lambda *ops, **more: model.run(chip, "a", [dict(x) for x in ops], 60, **more)  # noqa: E731
+        starts = lambda got: [x["issued"] - got["life"][0]["issued"] for x in got["life"]]  # noqa: E731
+        a, b, c, d = op("int", "x9", "x1"), op("int", "x1", "x2"), op("int", "x2", "x3"), op("int", "x3", "x4")
+        self.assertEqual(starts(run(a, b, c, d, keep=(0, 1))), [0, 0, 1, 2])   # b is late, so c gets b's result a cycle later, and is late in its turn
+        self.assertAlmostEqual(run(a, b)["cycles"], 1, delta=.05)              # one pair still starts together
+        self.assertAlmostEqual(run(op("int", "x1 x2", "x0"), op("int", "x2 x0", "x1"))["cycles"], 2, delta=.05)
+        self.assertAlmostEqual(run(op("int", "x1 x2 flags", "x0 flags"), op("int", "x4 x5 flags", "x3 flags"))["cycles"], 2, delta=.05)
+        self.assertAlmostEqual(run(op("load", "x0", "x1"), op("int", "x0 x1", "x0"))["cycles"], 3, delta=.05)
+        idle = op("int", "x9", "x8")                                           # late enough to have b's operand the ordinary way: nothing is added
+        self.assertEqual(starts(run(a, idle, b, c, keep=(0, 1))), [0, 0, 1, 1])
+
     def test_removed_and_joined(self):
         """A copy takes a slot and no unit, and its reader waits for the copied. A joined branch takes neither."""
         got = go([op("int", "x1", "x1"), op("move", "x1", "x2", removed=True), op("int", "x2", "x1"), op("branch", taken=True, joined=True)], 100)
@@ -196,6 +232,16 @@ class Rules(unittest.TestCase):
         self.assertAlmostEqual(cycles(ring), 4, 1)                                     # 1 for the add, 3 for the load
         self.assertAlmostEqual(cycles(ring, {}, feeds("address")), 3, 1)               # the load starts beside its add
         self.assertAlmostEqual(cycles(ring, {}, feeds("data")), 4, 1)                  # what it reads is an address
+
+    def test_a_branch_that_changes_its_way(self):
+        """Fetching rests as long as the rule says, unless something else takes longer anyway."""
+        chip = {**TOY, "pipeline": [*TOY["pipeline"], part("a_change", "rule", "front", latency=1, size=10)]}
+        slow = [op("mul", "x0", "x0"), JUMP]
+        for prog, steady, turned in (([JUMP], 1, 2), (slow, 3, 3)):
+            late = [*prog[:-1], {**JUMP, "turned": True}]
+            self.assertAlmostEqual(model.run(chip, "a", prog, 200)["cycles"], steady, 1)
+            self.assertAlmostEqual(model.run(chip, "a", late, 200)["cycles"], turned, 1)
+            self.assertAlmostEqual(model.run(TOY, "a", late, 200)["cycles"], steady, 1)            # a chip without the rule
 
     def test_life(self):
         got = go([op("int", "x9", "x1"), op("mul", "x1", "x2"), op("int", "x2", "x3")], 30, keep=(0, 1))

@@ -6,19 +6,22 @@ from pathlib import Path
 
 import core
 import deep
+import deepcli
 
 STAGES = (("front", "Front end"), ("middle", "Middle"), ("back", "Back end"), ("end", "End"))
 VALUES = (("count", "how many"), ("size", "holds"), ("width", "a cycle"), ("packs", "each packs"), ("latency", "cycles"), ("rate", "each starts"), ("jumps", "taken jumps among them"), ("shared_by", "shared by"))
 
 
-def said(f):
+def said(f, chip, short=True):
+    """A value, how it is known, and the chip it is about if that isn't `chip`."""
     if f.get("value") is None:
         return "not known"
     v = f["value"]
-    return f"{'weak source: ' if f.get('weak') else ''}{'at least ' if f.get('least') else 'at most ' if f.get('most') else ''}{f'{v:,.2f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) else v}{' ' + f['unit'] if f.get('unit') else ''} ({'model' if f['kind'] == 'modelled' else f['kind'][0]})"
+    return f"{'weak source: ' if f.get('weak') else ''}{'at least ' if f.get('least') else 'at most ' if f.get('most') else ''}{f'{v:,.2f}'.rstrip('0').rstrip('.') if isinstance(v, float) else f'{v:,}' if isinstance(v, int) else v}{' ' + f['unit'] if f.get('unit') else ''} ({', '.join(x for x in ('model' if f['kind'] == 'modelled' else f['kind'][0], deepcli.elsewhere(f, chip, short)) if x)})"
 
 
 def chip_(got, which):
+    name = got["name"]
     for c in got["cores"]:
         if which and c["id"] != which:
             continue
@@ -28,19 +31,20 @@ def chip_(got, which):
             if parts:
                 print(f"  {name}")
             for p in parts:
-                print(f"    {p['id']:<15}{p['name'][:34]:<35}{', '.join(f'{n} {said(p[k])}' for k, n in VALUES if isinstance(p.get(k), dict))}{'  takes ' + ', '.join(p['takes']) if p['kind_of'] == 'unit' else ''}")
+                print(f"    {p['id']:<15}{p['name'][:34]:<35}{', '.join(f'{n} {said(p[k], name)}' for k, n in VALUES if isinstance(p.get(k), dict))}{'  takes ' + ', '.join(p['takes']) if p['kind_of'] == 'unit' else ''}")
 
 
 def part_(got, id_):
     p = next((p for p in got["pipeline"] if p["id"] == id_), None)
     if not p:
         raise core.Refused(f"{got['name']} has no part {id_}. It has: {', '.join(p['id'] for p in got['pipeline'])}.")
+    name = got["name"]
     print(f"{p['name']}. {p['about']}")
     for k, n in VALUES:
         if isinstance(p.get(k), dict):
             for f in (p[k], *p[k].get("others", [])):
                 s = f.get("spread")
-                print(f"  {n:<13}{said(f):<34}{f['kind']}{' by ' + f['by'] if f.get('by') else ''}{f', {s[0]:g} to {s[1]:g}' if s and s[0] != s[1] else ''}. {f['source']}")
+                print(f"  {n:<13}{said(f, name, False):<34}  {f['kind']}{' by ' + f['by'] if f.get('by') else ''}{f', {s[0]:g} to {s[1]:g}' if s and s[0] != s[1] else ''}. {f['source']}")
                 if f.get("note"):
                     print(f"  {'':<13}{f['note']}")
     for c in p.get("cases", []):
@@ -117,7 +121,7 @@ def pipe_full(name):
 
 
 def cause(c, names):
-    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else {"result": "waits for a result", "unit": "waits for a unit", "pair": "can't start together"}[c[5:]] if c.startswith("wait:") else "after a jump" if c == "front:jump" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
+    return "used" if c == "used" else "unexplained" if c == "unexplained" else "wrong guesses" if c == "guess" else {"result": "waits for a result", "unit": "waits for a unit", "pair": "can't start together"}[c[5:]] if c.startswith("wait:") else "after a jump" if c == "front:jump" else "a branch changed its way" if c == "front:change" else "front end empty" if c.startswith("front") else pipe_full(names[c[5:]])
 
 
 def times(g):
@@ -161,7 +165,9 @@ def text(got, g, title):
             print(f"  {q['name'][:32]:<33}{q['usual']:>7.0f} usually {q['most']:>6,} at most of {q['size']:>6,}  |{marks}|{'  stops the core' if q['lost'] else ''}")
     print("\nBy instruction, in cycles on average: waiting for a place, for data, for a unit; from its place to leaving; slots lost behind it")
     for r in g["rows"]:
-        where = "joined to the one before" if r["how"] == "joined" else "needs no unit" if r["how"] == "removed" else ", ".join(f"{u} {v:.0%}" for u, v in sorted(r["units"].items(), key=lambda x: -x[1])[:3])
+        where = "never ran" if r["how"] == "never ran" else "joined to the one before" if r["how"] == "joined" else "needs no unit" if r["how"] == "removed" else ", ".join(f"{u} {v:.0%}" for u, v in sorted(r["units"].items(), key=lambda x: -x[1])[:3])
+        if 0 < r.get("runs", 1) != 1:
+            where += f"   ran {r['runs']:.2f} times a turn"
         print(f"  {r['line'] or '?':>4}  {r['text'].replace(chr(9), ' ')[:34]:<35}{r['wait_place']:>7.1f}{r['wait_result']:>7.1f}{r['wait_unit']:>7.1f}{r['in_flight']:>7.0f}{r['lost']:>8.1%}  {where}")
     at = {r["row"]: r for r in g["rows"]}
     print(f"\nLife of turn {g['from'] + 1}" + (f" to {g['life'][-1]['turn'] + 1}" if g["life"] and g["life"][-1]["turn"] != g["from"] else "") + ": decoded, placed, data there, started, done, left")

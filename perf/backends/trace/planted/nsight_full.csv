@@ -1,0 +1,8 @@
+==PROF== Connected to process 100 (made_up)
+==PROF== Disconnected from process 100
+"ID","Process ID","Process Name","Host Name","Kernel Name","Context","Stream","Block Size","Grid Size","Device","CC","Section Name","Metric Name","Metric Unit","Metric Value","Rule Name","Rule Type","Rule Description","Estimated Speedup Type","Estimated Speedup"
+"0","100","made_up","127.0.0.1","fma_loop(float *)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","GPU Speed Of Light Throughput","Elapsed Cycles","cycle","1000000","","","","",""
+"0","100","made_up","127.0.0.1","fma_loop(float *)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","GPU Speed Of Light Throughput","SM Active Cycles","cycle","990000","","","","",""
+"0","100","made_up","127.0.0.1","fma_loop(float *)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","GPU Speed Of Light Throughput","Duration","nsecond","1000000","","","","",""
+"0","100","made_up","127.0.0.1","fma_loop(float *)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Scheduler Statistics","One or More Eligible","%","95.00","","","","",""
+"0","100","made_up","127.0.0.1","fma_loop(float *)","1","7","(256, 1, 1)","(4096, 1, 1)","0","12.0","Warp State Statistics","Avg. Not Predicated Off Threads Per Warp","","32","","","","",""

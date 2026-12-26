@@ -229,6 +229,66 @@ class OneView(unittest.TestCase):
         self.assertIn("error", cycles.beside({}, built, loop["start"], loop["end"], got))
 
 
+WAYS = """#include <stdint.h>
+//@ n = 1024
+int32_t third(const int32_t *a, int n) {        // jumps in one turn of three
+  int32_t s = 0;
+  for (int i = 0; i < n; i++) { if (i % 3 == 0) __asm__ volatile("mul %w0, %w0, %w1" : "+r"(s) : "r"(i)); __asm__ volatile("" : "+r"(s)); }
+  return s;
+}
+int32_t dice(const int32_t *a, int n) {         // the harness fills a with 0 to 63
+  int32_t s = 0;
+  for (int i = 0; i < n; i++) if (a[i] > 31) { s += a[i]; __asm__ volatile("" : "+r"(s)); }
+  return s;
+}
+"""
+
+
+@unittest.skipUnless(core.on_this_mac("arm-native"), "needs an ARM Mac")
+class Ways(unittest.TestCase):
+    """Which way the branches in a loop really go, recorded from one call."""
+
+    def path(self, function, **more):
+        import memory
+        import paths
+        call = {"source": WAYS, "function": function, "compiler": CC, "target": "arm-native", "flags": "-O3", "lang": "c"}
+        built = deep.listing(**call)
+        loop = deep.loops_of(built)[0]
+        index = [i for i in range(loop["start"], loop["end"] + 1) if "text" in built["rows"][i]]
+        ops = [pipe.arm64.decode(built["rows"][i]["text"]) for i in index]
+        got = memory.trace(**call, path=True)
+        return call, built, loop, ops, paths.walk(ops, index, built["rows"], got["path"]), paths
+
+    def test_a_known_path(self):
+        *_, ops, turns, _ = self.path("third")
+        mul = next(i for i, op in enumerate(ops) if op.name == "mul")
+        ways = [any(i == mul for i, _ in t) for t in turns]
+        late = 0 if ways[0] else 1                          # a loop entered halfway has its first whole turn at i = 1, and at the end one that only leaves
+        self.assertEqual(ways[:1023], [(i + late) % 3 == 0 for i in range(1023)])
+        self.assertIn(len(turns), (1023, 1024))
+
+    def test_through_the_core(self):
+        call, built, loop, ops, turns, paths = self.path("dice")
+        self.assertEqual(len(turns), 1024)
+        g = pipe.look(built, loop["start"], loop["end"], args=call, real=True)
+        self.assertEqual(g["path"]["of"], 1024)
+        self.assertEqual(sum(g["slots"].values()), g["slot_total"])
+        ran = [r["runs"] for r in g["rows"]]
+        self.assertTrue(any(.3 < x < .7 for x in ran) and 1 in ran, ran)        # what is in the branch runs about half the time, the rest always
+        self.assertAlmostEqual(sum(ran), g["instructions"], delta=.1)
+
+    def test_guesses(self):
+        """A pattern is learned, a coin isn't: unless it is the same coins again."""
+        import random
+        paths = self.path("dice")[-1]
+        r = random.Random(1)
+        ops = [pipe.arm64.decode("tbz\tw0, #0, L1")]
+        coin = [[(0, r.random() < .5)] for _ in range(4000)]
+        self.assertLess(len(paths.wrong(ops, [[(0, i % 7 == 0)] for i in range(4000)])[0]), 60)
+        self.assertTrue(1700 < len(paths.wrong(ops, coin)[0]) < 2300)
+        self.assertLess(len(paths.wrong(ops, coin, room=65536)[0]), 100)
+
+
 ANY = """typedef struct { float x, y; int hits; } Point;
 float heavy(const Point *p, int count) {
   float s = 0;

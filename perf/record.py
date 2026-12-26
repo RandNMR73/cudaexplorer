@@ -10,8 +10,10 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 import energy  # noqa: E402
+import parts as job_parts  # noqa: E402
 
 SOURCES = ("measured", "sampled", "translated", "modelled", "simulated", "recorded")
 CAUSES = ("compute", "scalar", "dependency", "l1_miss", "l2_miss", "memory", "tlb", "branch", "frontend", "divide", "store_order",
@@ -20,7 +22,8 @@ FIELDS = {"format": int, "backend": str, "target": dict, "subject": dict, "workl
           "causes": list, "unexplained": (int, float), "units": list, "lines": list, "advice": list, "moves": list, "spans": list, "caveats": list, "answer": str}
 
 
-OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict, "memory": dict}
+OPTIONAL = {"timeline": dict, "stages": list, "operations": list, "overheads": list, "energy": dict, "failed": dict, "memory": dict, "part": dict, "steps": list, "device_time": list, "series": list, "counters": list}
+UNTRIED = "This reader has only been tried on made-up files"  # how a caveat begins that stands right under the answer everywhere: its reader has never seen a real file
 OURS = "this profiler"                          # in a cause's `parts`, the profiler's own time: never something a fix can save
 NO_CORE = "ready, but no core was free"         # and time in which others had the cores
 WATCHED = "while watched"                       # how a metric's name ends when the profiler's own time is in it
@@ -217,9 +220,53 @@ def problems(rec) -> list[str]:
                 num(f"advice[{i}].predicted.high", a["predicted"]["high"])
         if isinstance(a, dict) and a.get("at_most") is not None:
             num(f"advice[{i}].at_most", a["at_most"], 0, 1)
+    bad += job_parts.problems(rec)
+    for i, s in enumerate(rec.get("steps", [])):
+        if isinstance(s, dict) and "source" in s:
+            source(f"steps[{i}]", s)
+    did = 0.0
+    for i, d in enumerate(rec.get("device_time", [])):
+        w = f"device_time[{i}]"
+        if need(w, d, "name", "share", "cause", "source"):
+            source(w, d)
+            did += num(f"{w}.share", d["share"], 0, 1)
+            if d["cause"] is not None and d["cause"] not in CAUSES:
+                bad.append(f"{w}.cause {d['cause']!r} is unknown")
+    if rec.get("device_time") and abs(did - 1) > 0.005:
+        bad.append(f"device_time adds up to {did:.3f}, not 1")
+    for i, x in enumerate(rec.get("counters", [])):
+        w = f"counters[{i}]"
+        if need(w, x, "name", "of", "value", "unit", "said", "source"):
+            source(w, x)
+            num(f"{w}.value", x["value"], -math.inf)
+            if not x["said"]:
+                bad.append(f"{w} doesn't say which counter it came from")
+    for i, x in enumerate(rec.get("series", [])):
+        w = f"series[{i}]"
+        if need(w, x, "name", "unit", "source", "said", "least", "most", "mean", "count", "points"):
+            source(w, x)
+            v = [num(f"{w}.{k}", x[k], -math.inf) for k in ("least", "mean", "most")]
+            if v[0] > v[1] * (1 + 1e-9) + 1e-9 or v[1] > v[2] * (1 + 1e-9) + 1e-9:
+                bad.append(f"{w} needs least <= mean <= most")
+            if not isinstance(x["points"], list) or any(not isinstance(p, (list, tuple)) or len(p) != 2 for p in x["points"]):
+                bad.append(f"{w}.points must be a list of [seconds, value]")
     if not rec["answer"].strip():
         bad.append("answer is empty")
     return bad
+
+
+def untried(tool) -> str:
+    """The caveat of a reader that never saw a real file."""
+    return f"{UNTRIED}: compare its totals with {tool}."
+
+
+def untried_in(caveats) -> str:
+    return next((c for c in caveats if c.startswith(UNTRIED)), "")
+
+
+def unsaid(share, of="the time") -> str:
+    """The first sentence of an answer that can't explain more than half, or nothing."""
+    return f"{share:.0%} of {of} is unexplained. " if share > 0.5 else ""
 
 
 def most(share, word="Most") -> str:

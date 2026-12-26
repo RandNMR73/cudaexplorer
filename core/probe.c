@@ -30,7 +30,7 @@ static u64 seed = 88172645463325252ull;
 static u64 rnd(void) { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; return seed; }
 
 /* What the memory holds. 0: zeros. 1: a ring through every ARG bytes, in random order, of distances from the start.
-   2: random bytes, of 0 or 1, that repeat after ARG. 3: 8-byte random numbers below ARG. 4: the byte 1 everywhere. */
+   2: random bytes, of 0 or 1, that repeat after ARG. 3: 8-byte random numbers below ARG. 4: the byte 1 everywhere. 5: ARG bytes of 0, ARG of 1, and so on; ARG 0: all 0. */
 static void fill(Case *c) {
   char *m = c->data;
   if (c->kind == 1) {
@@ -43,6 +43,8 @@ static void fill(Case *c) {
     for (u64 i = 0; i < c->memory; i++) m[i] = i < c->arg ? (rnd() >> 33) & 1 : m[i - c->arg];
   } else if (c->kind == 3) {
     for (u64 i = 0; i + 8 <= c->memory; i += 8) *(u64 *)(m + i) = (rnd() >> 20) % c->arg;
+  } else if (c->kind == 5) {
+    for (u64 i = 0; i < c->memory; i++) m[i] = c->arg ? i / c->arg & 1 : 0;
   } else memset(m, c->kind == 4 ? 1 : 0, c->memory);
 }
 static u64 took(Case *c, u64 passes) {

@@ -4,9 +4,11 @@ import tempfile
 import unittest
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from whole import advice, less  # noqa: E402
+from whole import advice, less, names, others  # noqa: E402
 
 WORK = "running Python code in the interpreter"
 
@@ -99,6 +101,30 @@ class Less(unittest.TestCase):
             at = Counter({(str(f), 3): 1.0})
             got = advice.advise([(7.0, "overhead", WORK), (2.0, "compute", "the program's own code")], {("overhead", WORK): at, ("compute", "the program's own code"): at}, 10.0)
             self.assertEqual([a["cause"] for a in got], ["overhead"])
+
+
+class Whose(unittest.TestCase):
+    def test_a_line_in_a_librarys_header_is_not_the_programs(self):
+        sdk = "Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/c++/v1/__string/constexpr_c_functions.h"
+        for f in (f"/Applications/Xcode.app/{sdk}", f"/Applications/Xcode-26.3.app/{sdk}", f"/Applications/Xcode-beta.app/{sdk}", "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include/c++/v1/vector"):
+            self.assertRegex(f, names.LIBRARY_CODE)
+        for f in ("/work/x/v.cpp", "/work/x/Xcode/v.cpp", "/work/x/XcodeTools/include/v.h"):
+            self.assertNotRegex(f, names.LIBRARY_CODE)
+
+
+class Clocks(unittest.TestCase):
+    def test_an_interruption_between_two_clock_readings(self):
+        """On a busy Mac 5 ms can pass between reading one clock and the other: then no wait of a Node program found its line."""
+        ticks = {"now": 0, "read": 0}
+
+        def clock(ahead):
+            def read():
+                ticks["read"] += 1
+                ticks["now"] += 120_000 if ticks["read"] % 7 < 3 else 1          # a tick is 125/3 ns
+                return ticks["now"] + ahead
+            return read
+        with mock.patch.object(others.ctypes, "CDLL", lambda _: SimpleNamespace(mach_absolute_time=clock(0), mach_continuous_time=clock(24_000_000))):
+            self.assertAlmostEqual(others.drift(), 1.0, delta=1e-6)
 
 
 class Headline(unittest.TestCase):

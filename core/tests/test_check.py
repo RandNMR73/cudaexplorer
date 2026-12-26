@@ -1,6 +1,8 @@
 """The checker finds each mistake it should:  python3 -m unittest core/tests/test_check.py"""
 import copy
 import importlib.util
+import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -48,6 +50,20 @@ class Check(unittest.TestCase):
     def test_every_chip_here(self):
         for c in chips.every():
             self.assertEqual(check.problems(chips.load(c["id"])), [])
+
+
+class Doc(unittest.TestCase):
+    def test_the_table_in_the_docs_has_the_files_sizes(self):
+        """The sizes a reader sees in docs/CORE.md are those of core/chips/apple_m3.json, for both kinds of core."""
+        root = Path(__file__).resolve().parents[2]
+        parts = {p["id"]: p for p in json.loads((root / "core/chips/apple_m3.json").read_text())["pipeline"]}
+        table = {c[1].strip(): c[2:4] for line in (root / "docs/CORE.md").read_text().splitlines() if len(c := line.split("|")) == 5}
+        rows = {"Retire queue": "rob", "Renames in flight": "names", "Integer registers free": "int", "Vector registers free": "fp", "Flag registers free": "flags", "Branches in flight": "branches",
+                "Load queue": "loads", "Store queue": "stores", "Integer scheduler": "wait_int", "Load and store scheduler": "wait_mem", "Vector scheduler": "wait_fp"}
+        for name, part in rows.items():
+            for core, cell in zip("pe", table[name]):
+                size = parts[f"{core}_{part}"]["size"]["value"]
+                self.assertEqual(re.search(r"\d+", cell).group(), str(size), f"{name}, {core}")
 
 
 if __name__ == "__main__":

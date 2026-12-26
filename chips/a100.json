@@ -1,0 +1,3190 @@
+{
+ "id": "a100",
+ "name": "NVIDIA A100",
+ "maker": "NVIDIA",
+ "kind": "gpu",
+ "page": null,
+ "about": "A data center GPU of the Ampere generation: 108 SMs, 40 MB of L2 in two halves and 40 GB of HBM2. The numbers are for the SXM4 module with 40 GB unless a line names another card.",
+ "units": [
+  {
+   "id": "chip",
+   "name": "The module",
+   "parent": null,
+   "count": 1,
+   "about": "One GA100 chip beside five stacks of memory. CUDA calls it sm_80."
+  },
+  {
+   "id": "l2part",
+   "name": "Half of the chip",
+   "parent": "chip",
+   "count": 2,
+   "about": "The GPCs, L2 and memory controllers come in two halves. Reaching over to the other half's L2 costs about 160 cycles."
+  },
+  {
+   "id": "gpc",
+   "name": "GPC",
+   "parent": "chip",
+   "count": 7,
+   "about": "A cluster of SMs. The full chip has 8."
+  },
+  {
+   "id": "tpc",
+   "name": "TPC",
+   "parent": "chip",
+   "count": 54,
+   "about": "Two SMs. 54 of the full chip's 64 are switched on."
+  },
+  {
+   "id": "sm",
+   "name": "SM",
+   "parent": "tpc",
+   "count": 2,
+   "about": "Runs warps of 32 lanes. It has its own registers and first cache, and shares everything further out."
+  },
+  {
+   "id": "part",
+   "name": "Partition of an SM",
+   "parent": "sm",
+   "count": 4,
+   "about": "Holds a quarter of the SM's warps and registers, and starts at most one instruction a cycle."
+  },
+  {
+   "id": "regs",
+   "name": "Registers",
+   "parent": "part",
+   "count": 1,
+   "about": "64 KB, shared by the warps living in this partition."
+  },
+  {
+   "id": "icache",
+   "name": "Instruction cache, L0",
+   "parent": "part",
+   "count": 1,
+   "about": "Keeps the instructions a partition ran lately."
+  },
+  {
+   "id": "fp32",
+   "name": "32-bit float units",
+   "parent": "part",
+   "count": 16,
+   "about": "Half of what the consumer Ampere cards and Hopper have: a warp takes two cycles."
+  },
+  {
+   "id": "int32",
+   "name": "Whole-number units",
+   "parent": "part",
+   "count": 16,
+   "about": "Beside the float units, not a part of them as on later chips."
+  },
+  {
+   "id": "fp64",
+   "name": "64-bit float units",
+   "parent": "part",
+   "count": 8,
+   "about": "Half the 32-bit rate."
+  },
+  {
+   "id": "tensor",
+   "name": "Tensor core",
+   "parent": "part",
+   "count": 1,
+   "about": "Multiplies small matrices of short numbers."
+  },
+  {
+   "id": "sfu",
+   "name": "Special function unit",
+   "parent": "part",
+   "count": 1,
+   "about": "Sine, reciprocal, logarithm and the like."
+  },
+  {
+   "id": "lsu",
+   "name": "Load and store units",
+   "parent": "sm",
+   "count": 1,
+   "about": "One pipeline for the whole SM: tag lookup, then 32 banks."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache and shared memory",
+   "parent": "sm",
+   "count": 1,
+   "about": "192 KB. A launch takes the part it needs as shared memory; the rest caches loads."
+  },
+  {
+   "id": "tlb1",
+   "name": "TLB of a group of SMs",
+   "parent": "chip",
+   "count": null,
+   "about": "Reaches 64 GB. It only matters on the card with 80 GB."
+  },
+  {
+   "id": "c0",
+   "name": "First constant cache",
+   "parent": "part",
+   "count": 1,
+   "about": "Holds launch arguments and constants that instructions name directly."
+  },
+  {
+   "id": "gcc",
+   "name": "Cache of a GPC for code and constants",
+   "parent": "gpc",
+   "count": 1,
+   "about": "What the caches of its SMs lack is looked for here before L2."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "parent": "chip",
+   "count": 1,
+   "about": "40 MB in two halves. Atomics on global memory are done here."
+  },
+  {
+   "id": "memory",
+   "name": "Device memory",
+   "parent": "chip",
+   "count": 1,
+   "about": "40 GB of HBM2."
+  },
+  {
+   "id": "link",
+   "name": "PCIe link",
+   "parent": "chip",
+   "count": 1,
+   "about": "To the computer the module sits in."
+  },
+  {
+   "id": "nvlink",
+   "name": "NVLink",
+   "parent": "chip",
+   "count": 12,
+   "about": "Links to other GPUs or to switches."
+  },
+  {
+   "id": "copy",
+   "name": "Copy engine",
+   "parent": "chip",
+   "count": 7,
+   "about": "Moves memory without using the SMs."
+  },
+  {
+   "id": "nvdec",
+   "name": "Video decoder",
+   "parent": "chip",
+   "count": 5,
+   "about": "Not used by CUDA kernels."
+  },
+  {
+   "id": "jpeg",
+   "name": "JPEG decoder",
+   "parent": "chip",
+   "count": 1,
+   "about": "Not used by CUDA kernels."
+  }
+ ],
+ "facts": [
+  {
+   "unit": "chip",
+   "name": "Chip",
+   "value": "GA100",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+  },
+  {
+   "unit": "chip",
+   "name": "SMs in use",
+   "value": 108,
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+   "note": "The full chip has 128."
+  },
+  {
+   "unit": "chip",
+   "name": "Transistors",
+   "value": 54.2,
+   "unit_of": "billion",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=37"
+  },
+  {
+   "unit": "chip",
+   "name": "Die size",
+   "value": 826,
+   "unit_of": "mm²",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=37"
+  },
+  {
+   "unit": "chip",
+   "name": "Process",
+   "value": "TSMC 7 nm N7",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=37"
+  },
+  {
+   "unit": "chip",
+   "name": "Highest power",
+   "value": 400,
+   "unit_of": "W",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=37"
+  },
+  {
+   "unit": "chip",
+   "name": "Boost clock",
+   "value": 1410,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+  },
+  {
+   "unit": "chip",
+   "name": "Clock seen under load",
+   "value": 1410,
+   "unit_of": "MHz",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+   "note": "Chips and Cheese: it goes there and stays, where an H100 PCIe drops."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 64-bit float",
+   "value": 9.7,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 32-bit float",
+   "value": 19.5,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 16-bit float outside the tensor cores",
+   "value": 78,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+   "note": "Four times the 32-bit rate."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, BF16 outside the tensor cores",
+   "value": 39,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 64-bit float in the tensor cores",
+   "value": 19.5,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, TF32 in the tensor cores",
+   "value": 156,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+   "note": "312 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, FP16 or BF16 in the tensor cores",
+   "value": 312,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+   "note": "624 with sparsity. The same with sums in FP16 or FP32."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, 32-bit whole numbers",
+   "value": 19.5,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, INT8 in the tensor cores",
+   "value": 624,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+   "note": "1,248 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "Peak, INT4 in the tensor cores",
+   "value": 1248,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+   "note": "2,496 with sparsity."
+  },
+  {
+   "unit": "chip",
+   "name": "FP8 and FP4",
+   "value": "not supported",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 36. FP8 begins with Hopper and Ada, FP4 with Blackwell."
+  },
+  {
+   "unit": "chip",
+   "name": "MIG instances",
+   "value": 7,
+   "unit_of": "instances",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html"
+  },
+  {
+   "unit": "chip",
+   "name": "Latency and bandwidth of the on-chip network",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35",
+   "note": "The whitepaper names the crossbar and gives no number for it. What it costs shows only as the difference between near and far L2."
+  },
+  {
+   "unit": "l2part",
+   "name": "SMs in each half",
+   "value": "46 and 62",
+   "unit_of": "SMs",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=13",
+   "note": "Liu, Chen and Carlson, on their card. The halves are not equal, so data spread evenly is not equally near to all."
+  },
+  {
+   "unit": "l2part",
+   "name": "How memory alternates between the halves",
+   "value": 8,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=13",
+   "note": "Liu, Chen and Carlson."
+  },
+  {
+   "unit": "gpc",
+   "name": "GPCs in each half",
+   "value": "4 and 3",
+   "unit_of": "GPCs",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "on": "NVIDIA A800, the same GA100 chip",
+   "note": "GemAtlas."
+  },
+  {
+   "unit": "sm",
+   "name": "Warps that can live at once",
+   "value": 64,
+   "unit_of": "warps",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Blocks that can live at once",
+   "value": 32,
+   "unit_of": "blocks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "Lanes in a warp",
+   "value": 32,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "sm",
+   "name": "32-bit float rate against 64-bit",
+   "value": 2,
+   "unit_of": "times",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 33."
+  },
+  {
+   "unit": "part",
+   "name": "Warps",
+   "value": 16,
+   "unit_of": "warps",
+   "kind": "modelled",
+   "source": "64 warps an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "32-bit registers an SM",
+   "value": 65536,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a thread can use",
+   "value": 255,
+   "unit_of": "registers",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "regs",
+   "name": "Size",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "modelled",
+   "source": "65,536 registers of 4 bytes an SM over 4 partitions"
+  },
+  {
+   "unit": "regs",
+   "name": "Most registers a warp can use with all 64 warps",
+   "value": 32,
+   "unit_of": "registers",
+   "kind": "modelled",
+   "source": "65,536 registers over the warps and 32 lanes, given out in eights"
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for an SM",
+   "value": 164,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory, most for a block",
+   "value": 163,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory banks",
+   "value": 32,
+   "unit_of": "banks",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. Two lanes that want different words of one bank wait for each other."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 and shared memory together",
+   "value": 192,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constant memory a program can have",
+   "value": 64,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34."
+  },
+  {
+   "unit": "c0",
+   "name": "Constants an SM can work with at speed",
+   "value": 8,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+   "note": "Table 34. The papers that timed the caches found smaller ones; see the memory levels."
+  },
+  {
+   "unit": "part",
+   "name": "Cycles for a 32-bit float instruction",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "modelled",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+   "note": "64 lanes an SM are 16 a partition, and a warp has 32."
+  },
+  {
+   "unit": "part",
+   "name": "Cycles for a 64-bit float instruction",
+   "value": 4,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+   "note": "Chips and Cheese."
+  },
+  {
+   "unit": "part",
+   "name": "Which warp goes next",
+   "value": "stays with one warp while it can go, then takes the youngest",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2503.20481#page=6",
+   "on": "NVIDIA RTX A6000, Ampere too, with another SM",
+   "note": "Huerta and others. Tested for warps of one block only."
+  },
+  {
+   "unit": "part",
+   "name": "Instructions kept ready for each warp",
+   "value": 3,
+   "unit_of": "instructions",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2503.20481#page=6",
+   "on": "NVIDIA RTX A6000, Ampere too, with another SM",
+   "note": "Huerta and others take this from how the scheduler behaves."
+  },
+  {
+   "unit": "regs",
+   "name": "Keep-operand places",
+   "value": 6,
+   "unit_of": "places of 1,024 bits",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2503.20481#page=7",
+   "on": "NVIDIA RTX A6000, Ampere too, with another SM",
+   "note": "Huerta and others: one for each of three operand places and two banks."
+  },
+  {
+   "unit": "regs",
+   "name": "Operand collector",
+   "value": "none",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2503.20481#page=7",
+   "on": "NVIDIA RTX A6000, Ampere too, with another SM",
+   "note": "Huerta and others. An instruction whose operands share a bank waits before it leaves."
+  },
+  {
+   "unit": "lsu",
+   "name": "Load and store lanes in a partition",
+   "value": 8,
+   "unit_of": "lanes",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+   "note": "Drawn so in the picture of the SM."
+  },
+  {
+   "unit": "sfu",
+   "name": "Lanes",
+   "value": null,
+   "unit_of": "lanes",
+   "kind": "unknown",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+   "note": "NVIDIA draws one unit in each partition and doesn't say how many lanes it does in a cycle; the studies read don't time it."
+  },
+  {
+   "unit": "icache",
+   "name": "Size",
+   "value": null,
+   "unit_of": "KB",
+   "kind": "unknown",
+   "source": "https://arxiv.org/pdf/2503.20481#page=9",
+   "note": "NVIDIA draws the cache without a size, and Huerta and others take theirs from a study of an older chip."
+  },
+  {
+   "unit": "icache",
+   "name": "Fetching ahead",
+   "value": "a stream buffer of 16 fits best",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2503.20481#page=6",
+   "on": "NVIDIA RTX A6000, Ampere too, with another SM",
+   "note": "Huerta and others, by comparing a simulator with the card."
+  },
+  {
+   "unit": "c0",
+   "name": "Extra wait when an operand is not in it",
+   "value": 79,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2503.20481#page=9",
+   "on": "NVIDIA RTX A6000, Ampere too, with another SM",
+   "note": "Huerta and others."
+  },
+  {
+   "unit": "gcc",
+   "name": "Size",
+   "value": 128,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "on": "NVIDIA A800, the same GA100 chip",
+   "level": "gcc.size",
+   "note": "GemAtlas: 64 sets of 8 ways of 256 bytes."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, FP16",
+   "value": 1024,
+   "unit_of": "operations",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20",
+   "note": "256 in each tensor core."
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, INT8",
+   "value": 2048,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "Twice the FP16 rate, as the peaks are"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, TF32",
+   "value": 512,
+   "unit_of": "operations",
+   "kind": "modelled",
+   "source": "Half the FP16 rate, as the peaks are"
+  },
+  {
+   "unit": "tensor",
+   "name": "Multiply-adds an SM a cycle, 64-bit float",
+   "value": 64,
+   "unit_of": "operations",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=28"
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, FP16 to FP32, 16x8x16",
+   "value": 303.4,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "note": "Luo and others, PCIe card. Latency 26.0 cycles. mma of one warp reaches the peak here; on Hopper it no longer does."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, FP16 to FP16, 16x8x16",
+   "value": 310.6,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "note": "Luo and others, PCIe card. Latency 24.6 cycles. mma of one warp reaches the peak here; on Hopper it no longer does."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, TF32, 16x8x8",
+   "value": 151.5,
+   "unit_of": "TFLOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "note": "Luo and others, PCIe card. Latency 26.3 cycles. mma of one warp reaches the peak here; on Hopper it no longer does."
+  },
+  {
+   "unit": "tensor",
+   "name": "Reached, INT8, 16x8x32",
+   "value": 607.6,
+   "unit_of": "TOP/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=15",
+   "note": "Luo and others, PCIe card. Latency 26.0 cycles. mma of one warp reaches the peak here; on Hopper it no longer does."
+  },
+  {
+   "unit": "l1",
+   "name": "Slices, sets and ways",
+   "value": "4 slices of 64 sets of 6 ways",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "on": "NVIDIA A800, the same GA100 chip",
+   "note": "GemAtlas."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 and shared memory that can really be filled",
+   "value": 185,
+   "unit_of": "KB",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.13860#page=9",
+   "on": "NVIDIA A800, the same GA100 chip",
+   "note": "GemAtlas. The remaining 7 KB of the 192 are not reachable."
+  },
+  {
+   "unit": "l1",
+   "name": "Tag lookups a cycle",
+   "value": 4,
+   "unit_of": "lines",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot. Four units, one line a cycle each. Which unit: one takes the parity of the odd address bits, one that of the even ones."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of 32 lines that hash to one unit",
+   "value": 63,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot. Eight cycles of lookup when they spread evenly, 32 when not."
+  },
+  {
+   "unit": "l1",
+   "name": "One more lane that wants another word of a bank",
+   "value": 2,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=5",
+   "note": "Han and Talbot."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of 4 bytes a lane, L1 hit",
+   "value": 32,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot, neighbouring addresses. 24 from shared memory."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of 8 bytes a lane, L1 hit",
+   "value": 36,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot, neighbouring addresses. 28 from shared memory."
+  },
+  {
+   "unit": "l1",
+   "name": "Load of 16 bytes a lane, L1 hit",
+   "value": 44,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2611.23022#page=6",
+   "note": "Han and Talbot, neighbouring addresses. 36 from shared memory."
+  },
+  {
+   "unit": "l1",
+   "name": "L1 read bandwidth of an SM",
+   "value": 99.5,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others, PCIe card. 106.8 with four-word loads."
+  },
+  {
+   "unit": "l1",
+   "name": "Shared memory read bandwidth of an SM",
+   "value": 127.9,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others, PCIe card. 126.2 with four-word loads."
+  },
+  {
+   "unit": "l2",
+   "name": "Slices",
+   "value": 80,
+   "unit_of": "slices of 512 KB",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35",
+   "note": "40 in each half, 8 for each memory controller."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit in the near half",
+   "value": 218,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "level": "l2.latency",
+   "note": "Liu, Chen and Carlson."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit in the far half",
+   "value": 379,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "note": "Liu, Chen and Carlson."
+  },
+  {
+   "unit": "l2",
+   "name": "Hit in the near half",
+   "value": 208.0,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=8",
+   "note": "Luo and others, PCIe card. 356.6 in the far half."
+  },
+  {
+   "unit": "l2",
+   "name": "Peak read bandwidth",
+   "value": 5120,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35",
+   "note": "64 bytes a slice."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth",
+   "value": 2007.9,
+   "unit_of": "bytes a cycle",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others, PCIe card, four-word loads: far below the peak. 1,853.7 with single words."
+  },
+  {
+   "unit": "l2",
+   "name": "Read bandwidth, all of it",
+   "value": 4.5,
+   "unit_of": "TB/s",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+   "note": "Chips and Cheese, more than an H100 PCIe gets."
+  },
+  {
+   "unit": "l2",
+   "name": "Compression",
+   "value": "up to 4 times the bandwidth, 2 times the room",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35",
+   "note": "NVIDIA's best case, set for each allocation. A kernel gains only when its data repeats or is mostly zero."
+  },
+  {
+   "unit": "memory",
+   "name": "Size",
+   "value": 40,
+   "unit_of": "GB",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+   "note": "There is a card with 80 GB as well."
+  },
+  {
+   "unit": "memory",
+   "name": "Type",
+   "value": "HBM2 in five stacks",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35"
+  },
+  {
+   "unit": "memory",
+   "name": "Bus width",
+   "value": 5120,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+  },
+  {
+   "unit": "memory",
+   "name": "Peak bandwidth",
+   "value": 1555,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=37",
+   "level": "dram.bandwidth"
+  },
+  {
+   "unit": "memory",
+   "name": "Read bandwidth reached",
+   "value": 1407.2,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=9",
+   "note": "Luo and others, PCIe card; 90% of the peak."
+  },
+  {
+   "unit": "memory",
+   "name": "Load, near half",
+   "value": 385,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2607.19922#page=12",
+   "level": "dram.latency",
+   "note": "Liu, Chen and Carlson. 546 in the far half."
+  },
+  {
+   "unit": "memory",
+   "name": "Load, near half",
+   "value": 474.9,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2501.12084#page=8",
+   "note": "Luo and others, PCIe card. 622.7 in the far half. The two studies start the clock in different ways and don't agree."
+  },
+  {
+   "unit": "memory",
+   "name": "Random reads over more than 64 GB",
+   "value": "the rate drops sharply",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2405.11425#page=2",
+   "on": "NVIDIA A100 80GB",
+   "note": "Alden Walker, on the 80 GB card: the TLB does not reach further. Let each group of SMs keep to one half and the rate comes back."
+  },
+  {
+   "unit": "memory",
+   "name": "Reads of 32 words of 64 bits at random places, about",
+   "value": 1400,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://arxiv.org/pdf/2405.11425#page=2",
+   "on": "NVIDIA A100 80GB",
+   "note": "Alden Walker. About 1,600 with words of 128 bits."
+  },
+  {
+   "unit": "memory",
+   "name": "Row buffer hit and miss",
+   "value": null,
+   "unit_of": "cycles",
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "NVIDIA's whitepaper and the six studies read for this file don't time HBM rows on an A100."
+  },
+  {
+   "unit": "link",
+   "name": "Generation and peak",
+   "value": "PCIe 4, 31.5 GB/s each way",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=53"
+  },
+  {
+   "unit": "link",
+   "name": "Copy bandwidth, pinned memory",
+   "value": null,
+   "unit_of": "GB/s",
+   "kind": "unknown",
+   "source": "Looked for in the documents and papers named in the note, and in this repository",
+   "note": "The whitepaper gives the generation of the link, and none of the studies read copied over it."
+  },
+  {
+   "unit": "nvlink",
+   "name": "Peak, both directions together",
+   "value": 600,
+   "unit_of": "GB/s",
+   "kind": "documented",
+   "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=52",
+   "note": "12 links."
+  },
+  {
+   "unit": "copy",
+   "name": "Count",
+   "value": 7,
+   "unit_of": "engines",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html",
+   "note": "Table 15: what an instance of the whole GPU gets."
+  },
+  {
+   "unit": "nvdec",
+   "name": "Count",
+   "value": 5,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html"
+  },
+  {
+   "unit": "jpeg",
+   "name": "Count",
+   "value": 1,
+   "unit_of": "units",
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/datacenter/tesla/mig-user-guide/supported-mig-profiles.html"
+  },
+  {
+   "unit": "sm",
+   "name": "A branch that splits a warp",
+   "value": "each side runs in turn",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide for all its GPUs. The lanes that took the other side wait, so the instructions of both sides add up. A test that depends only on the number of the warp splits none."
+  },
+  {
+   "unit": "lsu",
+   "name": "Pieces of memory a warp's load asks for",
+   "value": "4 of 32 bytes, up to 32",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide, for 4-byte words on every GPU since Pascal. 4 when the words lie side by side from a 32-byte line, 5 when they start off that line, 32 when each lies in a piece of its own."
+  },
+  {
+   "unit": "lsu",
+   "name": "Copy whose addresses start off a 32-byte line",
+   "value": "about 9/10 of the bandwidth",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "on": "Tesla V100",
+   "note": "NVIDIA's guide. 4/5 would follow from the 5 pieces instead of 4, but neighbouring warps find the shared piece in the cache."
+  },
+  {
+   "unit": "lsu",
+   "name": "Every second word of an array",
+   "value": "half of the bandwidth",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "on": "Tesla V100",
+   "note": "NVIDIA's guide. The words between are fetched and not used; a wider step wastes more, until each lane has its own piece."
+  },
+  {
+   "unit": "link",
+   "name": "Many small copies",
+   "value": "slower than one large one",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html",
+   "note": "NVIDIA's guide. Each copy has a cost of its own, so packing scattered pieces into one buffer first can pay."
+  }
+ ],
+ "memory": [
+  {
+   "id": "regs",
+   "name": "Registers",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 432,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "108 SMs x 4"
+   },
+   "shared_by": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "64 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": 64,
+    "unit": "KB",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 2,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=7",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   },
+   "about": "The warps of one partition share it. The compiler decides what is in it, so nothing hits or misses."
+  },
+  {
+   "id": "shared",
+   "name": "Shared memory",
+   "kind": "scratchpad",
+   "next": null,
+   "count": {
+    "value": 108,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "One in each SM, by the drawing on page 22"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 164,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "banks": {
+    "value": 32,
+    "unit": "banks",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "latency": {
+    "value": 24,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.23022#page=6",
+    "note": "32 bits; 28 for 64 and 36 for 128",
+    "by": "Han and Talbot"
+   },
+   "bandwidth": {
+    "value": 127.9,
+    "unit": "bytes a cycle an SM",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "PCIe card",
+    "by": "Luo and others"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "loads",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it."
+   },
+   "about": "A part of the same 192 KB as L1, set aside at launch."
+  },
+  {
+   "id": "l1",
+   "name": "L1 cache",
+   "kind": "cache",
+   "next": "l2",
+   "count": {
+    "value": 108,
+    "unit": "SMs",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "One in each SM, by the drawing on page 22"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 192,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=33",
+    "note": "With shared memory taken out of it; 185 can be filled, by GemAtlas"
+   },
+   "line": {
+    "value": 128,
+    "unit": "bytes",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "sector": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. 32 on Hopper and Ada."
+   },
+   "ways": {
+    "value": 6,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "Four slices of 64 sets, picked by a hash",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "banks": {
+    "value": 4,
+    "unit": "slices",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it."
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "Known, but none of the four rules this format has: segmented LRU (GemAtlas)"
+   },
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_80",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA A100",
+    "note": "LDG of 32 bits; 35 for 64 and 43 for 128 bits"
+   },
+   "bandwidth": {
+    "value": 106.8,
+    "unit": "bytes a cycle an SM",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "PCIe card, four-word loads",
+    "by": "Luo and others"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "about": "What is left of the SM's 192 KB after shared memory."
+  },
+  {
+   "id": "l2",
+   "name": "L2 cache",
+   "kind": "cache",
+   "next": "dram",
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35"
+   },
+   "shared_by": {
+    "value": 6912,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "108 SMs x 64 warps"
+   },
+   "size": {
+    "value": 40,
+    "unit": "MB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35"
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. 128 on Hopper and Ada."
+   },
+   "ways": {
+    "value": 16,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "banks": {
+    "value": 80,
+    "unit": "slices",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35"
+   },
+   "write": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it."
+   },
+   "inclusive": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it."
+   },
+   "replacement": {
+    "value": "lru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "latency": {
+    "value": 218,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2607.19922#page=12",
+    "note": "In the near half; 379 in the far one",
+    "by": "Liu, Chen and Carlson"
+   },
+   "bandwidth": {
+    "value": 4.5,
+    "unit": "TB/s",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+    "note": "All of it",
+    "by": "Chips and Cheese"
+   },
+   "misses_in_flight": {
+    "value": null,
+    "unit": "misses",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it."
+   },
+   "about": "Two halves of 20 MB. A line whose home is far is also kept near once it was read."
+  },
+  {
+   "id": "dram",
+   "name": "Device memory, HBM2",
+   "kind": "main",
+   "next": null,
+   "count": {
+    "value": 1,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "NVIDIA gives one memory of 40 GB"
+   },
+   "shared_by": {
+    "value": 6912,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "108 SMs x 64 warps"
+   },
+   "size": {
+    "value": 40,
+    "unit": "GB",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36"
+   },
+   "banks": {
+    "value": 5,
+    "unit": "stacks",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=35"
+   },
+   "latency": {
+    "value": 385,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2607.19922#page=12",
+    "note": "Near half; 546 far",
+    "by": "Liu, Chen and Carlson"
+   },
+   "bandwidth": {
+    "value": 1555,
+    "unit": "GB/s",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=37"
+   },
+   "about": "Five stacks, 5,120 bits wide."
+  },
+  {
+   "id": "tlb1",
+   "name": "TLB of the SM",
+   "kind": "tlb",
+   "next": "tlb2",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "size": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. On an RTX 4090 each SM has 16 entries."
+   },
+   "line": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "ways": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "for": "l1",
+   "about": "Turns a program's addresses into places in memory."
+  },
+  {
+   "id": "tlb2",
+   "name": "TLB of a group of SMs",
+   "kind": "tlb",
+   "next": null,
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2405.11425#page=2",
+    "note": "Alden Walker finds the groups by timing pairs of SMs, on a card with 80 GB."
+   },
+   "shared_by": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "size": {
+    "value": 65536,
+    "unit": "MB",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2405.11425#page=2",
+    "note": "Random reads slow down beyond 64 GB, on a card with 80 GB"
+   },
+   "line": {
+    "value": null,
+    "unit": "MB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "about": "The card with 40 GB fits inside it."
+  },
+  {
+   "id": "l0i",
+   "name": "L0 instruction cache",
+   "kind": "cache",
+   "next": "l1i",
+   "holds": "instructions",
+   "count": {
+    "value": 432,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "108 SMs x 4"
+   },
+   "shared_by": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "64 warps an SM over 4 partitions"
+   },
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "about": "Each partition has its own, and it fetches ahead."
+  },
+  {
+   "id": "l1i",
+   "name": "Instruction cache of the SM",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "instructions",
+   "count": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=6",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   },
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "line": {
+    "value": null,
+    "unit": "bytes",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "about": "Between L0 and the cache of the GPC."
+  },
+  {
+   "id": "c0",
+   "name": "Constant cache, L0",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "constants",
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "GemAtlas supposes one a partition, from its latency of 2 cycles on an A800, the same GA100 chip"
+   },
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "sets": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "2 KB over 8 sets of 4 ways"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "about": "For constants an instruction names itself. A miss holds the instruction up by 79 cycles on an RTX A6000."
+  },
+  {
+   "id": "c1",
+   "name": "Constant cache, L1",
+   "kind": "cache",
+   "next": "gcc",
+   "holds": "constants",
+   "count": {
+    "value": 108,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "One an SM, as GemAtlas has it for all four chips"
+   },
+   "shared_by": {
+    "value": 64,
+    "unit": "warps",
+    "kind": "documented",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html"
+   },
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "ways": {
+    "value": 4,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "sets": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "line": {
+    "value": 64,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "2 KB over 8 sets of 4 ways"
+   },
+   "replacement": {
+    "value": "tree-plru",
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "latency": {
+    "value": 29,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=9",
+    "note": "LDC with its address in a register",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   },
+   "about": "For LDC, a constant whose address is worked out at run time."
+  },
+  {
+   "id": "gcc",
+   "name": "Cache of a GPC",
+   "kind": "cache",
+   "next": "l2",
+   "holds": "instructions",
+   "count": {
+    "value": 7,
+    "unit": "GPCs",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=8",
+    "note": "One a GPC, by GemAtlas; 7 GPCs, by NVIDIA"
+   },
+   "shared_by": {
+    "value": 15.4,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "108 SMs over 7 GPCs",
+    "note": "A mean"
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "line": {
+    "value": 256,
+    "unit": "bytes",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "128 KB over 64 sets of 8 ways"
+   },
+   "ways": {
+    "value": 8,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "sets": {
+    "value": 64,
+    "unit": null,
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "replacement": {
+    "value": null,
+    "unit": null,
+    "kind": "unknown",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "note": "GemAtlas saw on an H20 that it is neither LRU nor FIFO nor tree-PLRU and left it open"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 57 on an H20."
+   },
+   "about": "Holds instructions and constants, so a big kernel can push out its own constants."
+  }
+ ],
+ "cores": [
+  {
+   "id": "sm",
+   "name": "SM",
+   "order": "in",
+   "about": "One of 108. It has four partitions that each pick a warp a cycle, and a memory side that they share."
+  }
+ ],
+ "pipeline": [
+  {
+   "id": "code_gpc",
+   "core": "sm",
+   "stage": "front",
+   "name": "Cache of a GPC for code and constants",
+   "kind_of": "table",
+   "about": "Shared by the SMs of a GPC; what it lacks comes from L2.",
+   "next": [
+    "code_l1"
+   ],
+   "shared_by": {
+    "value": 15,
+    "unit": "SMs",
+    "kind": "modelled",
+    "source": "108 SMs over 7 GPCs, rounded"
+   },
+   "size": {
+    "value": 128,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "code_l1",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache of the SM",
+   "kind_of": "table",
+   "about": "Holds machine code for all four partitions.",
+   "next": [
+    "code_l0"
+   ],
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "code_l0",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction cache, L0",
+   "kind_of": "table",
+   "about": "Each partition's own small copy of the code its warps are running.",
+   "next": [
+    "fetch"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "As NVIDIA draws the SM"
+   },
+   "per": "subcore",
+   "size": {
+    "value": null,
+    "unit": "KB",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "fetch",
+   "core": "sm",
+   "stage": "front",
+   "name": "Fetch and decode",
+   "kind_of": "width",
+   "about": "Brings the next instructions of a warp in and makes them ready to be picked.",
+   "next": [
+    "buffer"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "No page read says it. Taken as one for each L0 instruction cache"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "instructions a cycle",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2503.20481#page=6",
+    "note": "Huerta and others assume it for an RTX A6000, Ampere too with another SM"
+   }
+  },
+  {
+   "id": "buffer",
+   "core": "sm",
+   "stage": "front",
+   "name": "Instruction buffer",
+   "kind_of": "queue",
+   "about": "Keeps each warp's next instructions until the scheduler picks the warp.",
+   "next": [
+    "warps"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 3,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=6",
+    "note": "The authors assume it, because two would not explain what they saw",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   }
+  },
+  {
+   "id": "warps",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp slots",
+   "kind_of": "queue",
+   "about": "Every warp that has started and not finished has a place here with its own next instruction.",
+   "next": [
+    "control"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "NVIDIA gives 64 warps an SM; taken as 16 in each of its four partitions"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 16,
+    "unit": "warps",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "64 warps an SM, Table 33, over 4 partitions"
+   },
+   "takes": [
+    "all"
+   ],
+   "held": [
+    "fetched",
+    "retired"
+   ]
+  },
+  {
+   "id": "control",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Waits the compiler wrote",
+   "kind_of": "rule",
+   "about": "Each instruction carries its own scheduling: a stall count, a yield bit, which barriers it sets or waits for, and which operands to keep.",
+   "next": [
+    "barriers",
+    "pick"
+   ],
+   "cases": [
+    {
+     "text": "Stall count of 1 to 15",
+     "says": "kept",
+     "kind": "documented",
+     "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+     "note": "4 bits. The warp's next instruction may go that many cycles later"
+    },
+    {
+     "text": "Stall count of 0",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "33 to 34 cycles on Blackwell; nobody timed it on an A100"
+    },
+    {
+     "text": "Yield",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://arxiv.org/pdf/2503.20481#page=6",
+     "note": "Another warp goes next; when there is none, a cycle is lost (Huerta and others, on an RTX A6000)"
+    }
+   ]
+  },
+  {
+   "id": "barriers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Barriers of a warp",
+   "kind_of": "table",
+   "about": "Six flags for results that take an unknown time; an instruction can wait until any of them clear.",
+   "next": [
+    "pick"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 6,
+    "unit": "barriers",
+    "kind": "documented",
+    "source": "studio/kerneltools/python/kerneltools/sass_atlas/00_index.md",
+    "note": "Three bits name one, and 7 means none",
+    "by": "the authors of CUDA Explorer"
+   }
+  },
+  {
+   "id": "pick",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Warp scheduler",
+   "kind_of": "width",
+   "about": "Picks one ready warp each cycle and sends one instruction of it, for all its lanes.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "As NVIDIA draws the SM"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "instructions a cycle",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2503.20481#page=6",
+    "note": "One scheduler a partition; Huerta and others see one instruction a cycle on an RTX A6000"
+   }
+  },
+  {
+   "id": "dual",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Two instructions together, and who goes first",
+   "kind_of": "rule",
+   "about": "Whether one scheduler ever sends two in a cycle, and which ready warp it takes.",
+   "cases": [
+    {
+     "text": "Any two instructions of a warp",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://arxiv.org/pdf/2503.20481#page=6",
+     "note": "One at a time (Huerta and others, on an RTX A6000)"
+    },
+    {
+     "text": "One instruction in each of the four partitions",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20",
+     "note": "Each partition has a scheduler of its own"
+    },
+    {
+     "text": "Order in which ready warps are picked",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://arxiv.org/pdf/2503.20481#page=6",
+     "note": "It stays with one warp while it can go, then takes the youngest that can (Huerta and others, on an RTX A6000)"
+    }
+   ]
+  },
+  {
+   "id": "registers",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Registers",
+   "kind_of": "table",
+   "about": "The values of every warp that is alive; how many one warp takes decides how many fit.",
+   "next": [
+    "banks"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "As NVIDIA draws the SM"
+   },
+   "per": "subcore",
+   "size": {
+    "value": 512,
+    "unit": "registers of a whole warp",
+    "kind": "modelled",
+    "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+    "note": "65,536 registers an SM, Table 34, over 4 partitions and 32 lanes"
+   }
+  },
+  {
+   "id": "uregs",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Uniform registers",
+   "kind_of": "table",
+   "about": "One value for the whole warp instead of one a lane: addresses, loop counts, descriptors.",
+   "next": [
+    "uniform"
+   ],
+   "per": "warp",
+   "size": {
+    "value": 64,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=7",
+    "note": "63 can be written on Hopper, by the authors of CUDA Explorer",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   }
+  },
+  {
+   "id": "banks",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Register banks",
+   "kind_of": "width",
+   "about": "Even registers are in one bank and odd ones in the other; three sources from one bank take a cycle longer.",
+   "next": [
+    "reuse"
+   ],
+   "count": {
+    "value": 2,
+    "unit": "banks in a partition",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=7",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   },
+   "per": "subcore",
+   "width": {
+    "value": 1,
+    "unit": "reads of a bank a cycle",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=7",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   }
+  },
+  {
+   "id": "reuse",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Reuse cache",
+   "kind_of": "table",
+   "about": "Keeps an operand that was just read, so the next instruction of the same warp needs no bank for it.",
+   "next": [
+    "fp32",
+    "int32",
+    "xu",
+    "fp64",
+    "adu",
+    "uniform",
+    "cbu",
+    "memq",
+    "tensor"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": 6,
+    "unit": "operands",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=7",
+    "note": "One for each of three operand places and two banks",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   }
+  },
+  {
+   "id": "constants",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Constants inside instructions",
+   "kind_of": "table",
+   "about": "Lets an instruction use a launch argument or a constant as an operand without a load.",
+   "size": {
+    "value": 2,
+    "unit": "KB",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.13860#page=9",
+    "by": "GemAtlas",
+    "on": "NVIDIA A800, the same GA100 chip"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. A miss costs 79 on an RTX A6000."
+   }
+  },
+  {
+   "id": "collect",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Operand collector",
+   "kind_of": "queue",
+   "about": "Would gather an instruction's operands before its unit starts.",
+   "size": {
+    "value": 0,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=7",
+    "note": "There is none: a conflict holds the instruction up as it is issued",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   }
+  },
+  {
+   "id": "memq",
+   "core": "sm",
+   "stage": "middle",
+   "name": "Queue to the shared units",
+   "kind_of": "queue",
+   "about": "Memory and other slow instructions wait here, so that the scheduler can go on.",
+   "next": [
+    "lsu",
+    "tex"
+   ],
+   "per": "subcore",
+   "size": {
+    "value": 4,
+    "unit": "instructions",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=8",
+    "note": "Five in a row go out without a wait, the authors count four places and one on its way",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fp32",
+   "name": "32-bit float cores",
+   "about": "Multiply-add in float.",
+   "takes": [
+    "fp"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "16 lanes a partition, so a warp of 32 takes 2 cycles"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 4 on Hopper and Ada."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "int32",
+   "name": "Whole-number cores",
+   "about": "Multiply, add, shift, logic, compares and moves of whole numbers.",
+   "takes": [
+    "mul",
+    "wide",
+    "int",
+    "shift",
+    "flags",
+    "move",
+    "bits"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "16 lanes a partition in the picture of the SM, so a warp of 32 takes 2 cycles"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 4 on Hopper and Ada."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "xu",
+   "name": "Special function unit",
+   "about": "Reciprocals, square roots, sines, logarithms and conversions.",
+   "takes": [
+    "math",
+    "convert"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. Every 8 cycles on Hopper and Ada."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 17 on a B200."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "fp64",
+   "name": "64-bit float unit",
+   "about": "64-bit float arithmetic at half the 32-bit rate.",
+   "takes": [
+    "double"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "One a partition"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/nvidias-h100-funny-l2-and-tons-of-bandwidth",
+    "note": "A warp every 4 cycles",
+    "by": "Chips and Cheese"
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 8 on Hopper."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "lsu",
+   "name": "Load and store units",
+   "about": "Loads, stores and atomics on device, shared and local memory.",
+   "takes": [
+    "load",
+    "load64",
+    "load128",
+    "store",
+    "shared",
+    "shared64",
+    "shared128",
+    "atomic"
+   ],
+   "shared_by": {
+    "value": 4,
+    "unit": "partitions",
+    "kind": "modelled",
+    "source": "32 banks and 4 tag units serve the whole SM"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "127.9 bytes a cycle of single words, and a warp of them is 128 (Luo and others, shared memory)"
+   },
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_80",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA A100",
+    "note": "A 32-bit load that L1 answers"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "adu",
+   "name": "Constant and address unit",
+   "about": "Loads of constants with an address worked out at run time, and barriers of a block.",
+   "takes": [
+    "const",
+    "sync"
+   ],
+   "shared_by": {
+    "value": null,
+    "unit": "partitions",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "latency": {
+    "value": 29,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=9",
+    "note": "LDC with its address in a register",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "uniform",
+   "name": "Uniform unit",
+   "about": "Work that is the same for all lanes of a warp, done once.",
+   "takes": [
+    "uniform"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "cbu",
+   "name": "Branch unit",
+   "about": "Branches, calls, and splitting and joining lanes.",
+   "takes": [
+    "branch"
+   ],
+   "per": "subcore",
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tensor",
+   "name": "Tensor core",
+   "about": "Small matrix multiplies, and 16-bit floats.",
+   "takes": [
+    "matrix",
+    "matrix16",
+    "matrixtf",
+    "matrix8",
+    "half"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "documented",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20"
+   },
+   "per": "subcore",
+   "rate": {
+    "value": 0.125,
+    "unit": "warp instructions a cycle",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=20",
+    "note": "256 multiply-adds a cycle, 2,048 in an instruction"
+   },
+   "latency": {
+    "value": 26.0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "FP16 with adds in FP32, 16x8x16, PCIe card",
+    "by": "Luo and others"
+   }
+  },
+  {
+   "core": "sm",
+   "stage": "back",
+   "kind_of": "unit",
+   "next": [
+    "finish"
+   ],
+   "id": "tex",
+   "name": "Texture units",
+   "about": "Reads with filtering from textures and surfaces.",
+   "takes": [
+    "texture"
+   ],
+   "count": {
+    "value": 4,
+    "unit": "in an SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "432 over 108 SMs"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "finish",
+   "core": "sm",
+   "stage": "end",
+   "name": "Result written",
+   "kind_of": "rule",
+   "about": "The result goes to its bank. A barrier clears when it is there; for the rest the compiler's count has already allowed for it.",
+   "next": [
+    "leave"
+   ],
+   "cases": [
+    {
+     "text": "Results that share a cycle for one bank",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://arxiv.org/pdf/2503.20481#page=7",
+     "note": "When a load and an instruction of fixed latency finish together, the load waits a cycle (Huerta and others, on an RTX A6000)"
+    }
+   ]
+  },
+  {
+   "id": "leave",
+   "core": "sm",
+   "stage": "end",
+   "name": "Warp finished, block replaced",
+   "kind_of": "rule",
+   "about": "A new block needs places, registers and shared memory for all its warps at once.",
+   "cases": [
+    {
+     "text": "Room for a new block",
+     "says": "kept",
+     "kind": "documented",
+     "source": "https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html",
+     "note": "32 blocks and 64 warps an SM at most, and registers and shared memory for the whole block"
+    },
+    {
+     "text": "Cycles between a block's end and the next one's start",
+     "says": "unknown",
+     "kind": "unknown",
+     "source": "Looked for in the documents and papers named in the note, and in this repository",
+     "note": "Not published, and not timed here"
+    }
+   ]
+  }
+ ],
+ "work": [
+  {
+   "id": "int",
+   "core": "sm",
+   "name": "Add",
+   "example": "IADD3 R0, R1, R2, RZ",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 4 on Hopper and Ada."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "64 whole-number lanes an SM in NVIDIA's picture. Nobody measured it: Chips and Cheese call their own result for adds an error"
+   }
+  },
+  {
+   "id": "shift",
+   "core": "sm",
+   "name": "Shift",
+   "example": "SHF.L.U32 R0, R1, 0x2, RZ",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 4 on Hopper and Ada."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "64 whole-number lanes an SM in NVIDIA's picture. Nobody measured it: Chips and Cheese call their own result for adds an error"
+   }
+  },
+  {
+   "id": "bits",
+   "core": "sm",
+   "name": "Logic",
+   "example": "LOP3.LUT R0, R1, R2, RZ, 0x3c, !PT",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 4 on Hopper and Ada."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "64 whole-number lanes an SM in NVIDIA's picture. Nobody measured it: Chips and Cheese call their own result for adds an error"
+   }
+  },
+  {
+   "id": "flags",
+   "core": "sm",
+   "name": "Compare",
+   "example": "ISETP.GE.AND P0, PT, R0, R1, PT",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "64 whole-number lanes an SM in NVIDIA's picture. Nobody measured it: Chips and Cheese call their own result for adds an error"
+   }
+  },
+  {
+   "id": "move",
+   "core": "sm",
+   "name": "Move",
+   "example": "MOV R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=22",
+    "note": "64 whole-number lanes an SM in NVIDIA's picture. Nobody measured it: Chips and Cheese call their own result for adds an error"
+   }
+  },
+  {
+   "id": "mul",
+   "core": "sm",
+   "name": "Multiply, whole numbers",
+   "example": "IMAD R0, R1, R2, R3",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 4 on Hopper and Ada."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "19.5 TOP/s, by NVIDIA with IMAD, is 64 lanes an SM a cycle"
+   }
+  },
+  {
+   "id": "wide",
+   "core": "sm",
+   "name": "Multiply to 64 bits",
+   "example": "IMAD.WIDE R0, R2, R3, R4",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "fp",
+   "core": "sm",
+   "name": "Multiply-add, 32-bit float",
+   "example": "FFMA R0, R1, R2, R3",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 4 on Hopper and Ada."
+   },
+   "rate": {
+    "value": 2,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "64 lanes an SM"
+   }
+  },
+  {
+   "id": "half",
+   "core": "sm",
+   "name": "Two 16-bit float multiply-adds a lane",
+   "example": "HFMA2 R0, R1, R2, R3",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": 4,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "78 TFLOP/s is 256 an SM a cycle, and a warp does 64"
+   }
+  },
+  {
+   "id": "math",
+   "core": "sm",
+   "name": "Reciprocal, root, sine",
+   "example": "MUFU.RCP R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. Every 8 cycles in a partition on Hopper and Ada."
+   }
+  },
+  {
+   "id": "convert",
+   "core": "sm",
+   "name": "Conversion",
+   "example": "F2I.TRUNC R0, R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "double",
+   "core": "sm",
+   "name": "Multiply-add, 64-bit float",
+   "example": "DFMA R0, R2, R4, R6",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either. 8 on Hopper."
+   },
+   "rate": {
+    "value": 1,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "NVIDIA gives 32 64-bit lanes an SM, one warp. Chips and Cheese: a warp every 4 cycles in each partition"
+   }
+  },
+  {
+   "id": "load",
+   "core": "sm",
+   "name": "Load, L1 answers",
+   "example": "LDG.E R0, [R2.64]",
+   "latency": {
+    "value": 31,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_80",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA A100",
+    "note": "Han and Talbot found 32"
+   },
+   "rate": {
+    "value": 0.78,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "99.5 bytes a cycle of single words (Luo and others)"
+   }
+  },
+  {
+   "id": "load64",
+   "core": "sm",
+   "name": "Load of 64 bits, L1 answers",
+   "example": "LDG.E.64 R0, [R2.64]",
+   "latency": {
+    "value": 35,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_80",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA A100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "load128",
+   "core": "sm",
+   "name": "Load of 128 bits, L1 answers",
+   "example": "LDG.E.128 R0, [R4.64]",
+   "latency": {
+    "value": 43,
+    "unit": "cycles",
+    "kind": "measured",
+    "source": "sass-isa/timing/law.json, sm_80",
+    "by": "the authors of CUDA Explorer",
+    "when": "before 2026-12-23",
+    "on": "NVIDIA A100",
+    "note": "A value of the timing table, which gives no spread and no day"
+   },
+   "rate": {
+    "value": 0.21,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "106.8 bytes a cycle of four-word loads (Luo and others)"
+   }
+  },
+  {
+   "id": "store",
+   "core": "sm",
+   "name": "Store",
+   "example": "STG.E [R2.64], R0",
+   "latency": {
+    "value": 14,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=9",
+    "note": "Until its registers may be written again; a store has no result",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "shared",
+   "core": "sm",
+   "name": "Load from shared memory",
+   "example": "LDS R0, [R1]",
+   "latency": {
+    "value": 24,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.23022#page=6",
+    "by": "Han and Talbot"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "127.9 bytes a cycle of single words (Luo and others)"
+   }
+  },
+  {
+   "id": "shared64",
+   "core": "sm",
+   "name": "Load of 64 bits from shared memory",
+   "example": "LDS.64 R0, [R1]",
+   "latency": {
+    "value": 28,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.23022#page=6",
+    "by": "Han and Talbot"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "shared128",
+   "core": "sm",
+   "name": "Load of 128 bits from shared memory",
+   "example": "LDS.128 R0, [R1]",
+   "latency": {
+    "value": 36,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2611.23022#page=6",
+    "by": "Han and Talbot"
+   },
+   "rate": {
+    "value": 0.25,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://arxiv.org/pdf/2501.12084#page=9",
+    "note": "126.2 bytes a cycle of four-word loads (Luo and others)"
+   }
+  },
+  {
+   "id": "atomic",
+   "core": "sm",
+   "name": "Atomic on global memory",
+   "example": "ATOMG.ADD R0, [R2], R1",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "const",
+   "core": "sm",
+   "name": "Constant, indexed",
+   "example": "LDC R0, c[0x3][R1]",
+   "latency": {
+    "value": 29,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2503.20481#page=9",
+    "by": "Huerta and others",
+    "on": "NVIDIA RTX A6000, Ampere too, with another SM"
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "sync",
+   "core": "sm",
+   "name": "Barrier of a block",
+   "example": "BAR.SYNC",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "branch",
+   "core": "sm",
+   "name": "Branch",
+   "example": "BRA 0x100",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "uniform",
+   "core": "sm",
+   "name": "Uniform add",
+   "example": "UIADD3 UR4, UR5, 0x1, URZ",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  },
+  {
+   "id": "matrix",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, adds in FP32",
+   "example": "HMMA.16816.F32",
+   "latency": {
+    "value": 26.0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA, until its result is read; PCIe card",
+    "by": "Luo and others"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "1,024 multiply-adds an SM a cycle, and an instruction does 2,048"
+   }
+  },
+  {
+   "id": "matrix16",
+   "core": "sm",
+   "name": "Matrix 16x8x16, FP16, adds in FP16",
+   "example": "HMMA.16816.F16",
+   "latency": {
+    "value": 24.6,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA, until its result is read; PCIe card",
+    "by": "Luo and others"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "1,024 multiply-adds an SM a cycle, and an instruction does 2,048"
+   }
+  },
+  {
+   "id": "matrixtf",
+   "core": "sm",
+   "name": "Matrix 16x8x8, TF32",
+   "example": "HMMA.1688.TF32",
+   "latency": {
+    "value": 26.3,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA, until its result is read; PCIe card",
+    "by": "Luo and others"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "512 multiply-adds an SM a cycle, and an instruction does 1,024"
+   }
+  },
+  {
+   "id": "matrix8",
+   "core": "sm",
+   "name": "Matrix 16x8x32, INT8",
+   "example": "IMMA.16832.S8.S8",
+   "latency": {
+    "value": 26.0,
+    "unit": "cycles",
+    "kind": "documented",
+    "source": "https://arxiv.org/pdf/2501.12084#page=15",
+    "note": "The whole instruction of CUDA, until its result is read; PCIe card",
+    "by": "Luo and others"
+   },
+   "rate": {
+    "value": 0.5,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "modelled",
+    "source": "https://images.nvidia.com/aem-dam/en-zz/Solutions/data-center/nvidia-ampere-architecture-whitepaper.pdf#page=36",
+    "note": "2,048 multiply-adds an SM a cycle, and an instruction does 4,096"
+   }
+  },
+  {
+   "id": "texture",
+   "core": "sm",
+   "name": "Texture read",
+   "example": "TEX",
+   "latency": {
+    "value": null,
+    "unit": "cycles",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   },
+   "rate": {
+    "value": null,
+    "unit": "warp instructions a cycle, the whole SM",
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "NVIDIA's whitepaper, Luo and others, GemAtlas, Han and Talbot, and Liu, Chen and Carlson don't give it. Huerta and others don't either."
+   }
+  }
+ ]
+}

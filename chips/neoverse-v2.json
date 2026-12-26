@@ -13,9 +13,352 @@
    "parent": null,
    "count": null,
    "about": "One core. How many there are depends on the chip that is sold."
+  },
+  {
+   "id": "front",
+   "name": "Prediction and fetch",
+   "parent": "core",
+   "count": 1,
+   "about": "What the core remembers of branches, and what a wrong guess costs beyond the pipeline below."
+  },
+  {
+   "id": "ls",
+   "name": "Loads and stores",
+   "parent": "core",
+   "count": 1,
+   "about": "When a load gets its value from a store that has not reached the cache yet, and what unusual addresses cost."
+  },
+  {
+   "id": "pre",
+   "name": "Prefetchers",
+   "parent": "core",
+   "count": 1,
+   "about": "What brings lines in before the program asks for them."
+  },
+  {
+   "id": "slow",
+   "name": "Known slow cases",
+   "parent": "core",
+   "count": 1,
+   "about": "Code that is right and yet much slower than the tables below say."
+  },
+  {
+   "id": "many",
+   "name": "Cores together",
+   "parent": null,
+   "count": 1,
+   "about": "What it costs when several cores share a line, a cache or the power."
   }
  ],
- "facts": [],
+ "facts": [
+  {
+   "unit": null,
+   "name": "Cores",
+   "value": 96,
+   "unit_of": "cores",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+   "on": "Graviton 4",
+   "note": "By Chips and Cheese."
+  },
+  {
+   "unit": null,
+   "name": "Clock",
+   "value": 2.8,
+   "unit_of": "GHz",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+   "on": "Graviton 4",
+   "note": "By Chips and Cheese. 2.7 when two chips share a board."
+  },
+  {
+   "unit": null,
+   "name": "Process",
+   "value": "5 nm",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+   "note": "2.5 mm\u00b2 for a core with 2 MB of second cache, and 1.4 W at 2.8 GHz."
+  },
+  {
+   "unit": "core",
+   "name": "Vector width",
+   "value": 128,
+   "unit_of": "bits",
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "Four pipes of this width, for SVE2 and the older vectors alike."
+  },
+  {
+   "unit": "front",
+   "name": "Branches the direction predictor tells apart by",
+   "value": 528,
+   "unit_of": "bits of history",
+   "kind": "documented",
+   "source": "https://jia.je/cpu/cbp.html",
+   "note": "By Jiajie Chen. Two for each taken jump, so the last 264."
+  },
+  {
+   "unit": "front",
+   "name": "Tables of the direction predictor",
+   "value": 8,
+   "unit_of": "tables",
+   "kind": "documented",
+   "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+   "note": "The kind called TAGE."
+  },
+  {
+   "unit": "front",
+   "name": "Branches in 32 bytes of code before guessing suffers",
+   "value": 4,
+   "unit_of": "branches",
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "More than this in one aligned block of 32 bytes costs speed."
+  },
+  {
+   "unit": "front",
+   "name": "Indirect jump targets it can tell apart",
+   "value": null,
+   "unit_of": "targets",
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/641a842b8df5201251bf37ca",
+   "note": "The manual names an indirect predictor and gives no size."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back by a load",
+   "value": "handed over",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "When the load starts at the store's address or in its middle."
+  },
+  {
+   "unit": "ls",
+   "name": "A load of 8 bytes or more over two stores",
+   "value": "handed over",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "When each store fills one half of it."
+  },
+  {
+   "unit": "ls",
+   "name": "A load of up to 4 bytes over two stores",
+   "value": "not handed over",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "It waits until both have reached the cache."
+  },
+  {
+   "unit": "ls",
+   "name": "A load that starts 4 bytes before the store",
+   "value": "handed over",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2024/11/07/arm-neoverse-v2/index.md",
+   "note": "By Jiajie Chen. For a load of 8 bytes."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back by a load, latency",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2024/11/07/arm-neoverse-v2/index.md",
+   "note": "By Jiajie Chen."
+  },
+  {
+   "unit": "ls",
+   "name": "A store read back when it can't be handed over",
+   "value": 10.5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2024/11/07/arm-neoverse-v2/index.md",
+   "note": "By Jiajie Chen. Chips and Cheese saw 10 to 11."
+  },
+  {
+   "unit": "ls",
+   "name": "Loads remembered as waiting for a store",
+   "value": 40,
+   "unit_of": "loads",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2024/11/07/arm-neoverse-v2/index.md",
+   "note": "By Jiajie Chen. When the store's address comes late."
+  },
+  {
+   "unit": "ls",
+   "name": "Load across a 64-byte line",
+   "value": 5,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2024/11/07/arm-neoverse-v2/index.md",
+   "note": "By Jiajie Chen. Instead of 4."
+  },
+  {
+   "unit": "ls",
+   "name": "128-bit load not aligned to 4 bytes",
+   "value": "loses bandwidth or takes longer",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668"
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 32-byte boundary",
+   "value": "loses bandwidth or takes longer",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "So a copy loop should align its stores to 32 bytes."
+  },
+  {
+   "unit": "ls",
+   "name": "Store across a 4 KB page",
+   "value": 11,
+   "unit_of": "cycles",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+   "note": "By Chips and Cheese. 11 to 12. A load across a page costs no more than one across a line."
+  },
+  {
+   "unit": "ls",
+   "name": "Loads 128 bytes apart",
+   "value": 1,
+   "unit_of": "a cycle",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2024/11/07/arm-neoverse-v2/index.md",
+   "note": "By Jiajie Chen. The first cache has two banks, chosen by address bit 6. Loads of different lines in one bank wait for each other; lines next to each other give 2."
+  },
+  {
+   "unit": "pre",
+   "name": "What the prefetchers follow",
+   "value": "strides, patterns within a region, the best offset, repeated misses, and indirect accesses",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+   "note": "Several engines, in the first and second cache."
+  },
+  {
+   "unit": "pre",
+   "name": "What stores fetch ahead",
+   "value": "lines into the second cache only",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/641a842b8df5201251bf37ca"
+  },
+  {
+   "unit": "pre",
+   "name": "Next page-table entry",
+   "value": "fetched ahead",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/641a842b8df5201251bf37ca",
+   "note": "When the tables of neighbouring pages are walked."
+  },
+  {
+   "unit": "pre",
+   "name": "Turning them off",
+   "value": "a register the operating system sets",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/641a842b8df5201251bf37ca",
+   "note": "CPUECTLR_EL1. A program can't."
+  },
+  {
+   "unit": "slow",
+   "name": "Two virtual pages on the same memory",
+   "value": 2.14,
+   "unit_of": "times slower",
+   "kind": "documented",
+   "source": "https://jia.je/hardware/2024/11/07/arm-neoverse-v2/index.md",
+   "note": "By Jiajie Chen. Copying between them: the first cache keeps a line under one of the two addresses only."
+  },
+  {
+   "unit": "slow",
+   "name": "Large memset or copy",
+   "value": "stops filling the first cache",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/641a842b8df5201251bf37ca",
+   "note": "After several whole lines written in a row, writes that miss go straight on. Reading them back then misses."
+  },
+  {
+   "unit": "slow",
+   "name": "Synchronous memory tagging",
+   "value": "stores one after another",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "Each must have checked its tag before the next one starts."
+  },
+  {
+   "unit": "slow",
+   "name": "4K aliasing",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "Neither Arm's guide nor its manual speaks of loads that wait for a store 4 KB away."
+  },
+  {
+   "unit": "slow",
+   "name": "Denormal numbers",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+   "note": "Neither Arm's guide nor its manual gives an extra cost."
+  },
+  {
+   "unit": "slow",
+   "name": "Clock under heavy vector work",
+   "value": null,
+   "unit_of": null,
+   "kind": "unknown",
+   "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+   "note": "Not in Arm's papers, nor in what Chips and Cheese wrote on Graviton 4."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed between two cores",
+   "value": 30,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+   "on": "Graviton 4",
+   "note": "By Chips and Cheese. 30 to 60 within a chip, in a picture."
+  },
+  {
+   "unit": "many",
+   "name": "A line passed to the other chip",
+   "value": 138.6,
+   "unit_of": "ns",
+   "kind": "documented",
+   "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+   "on": "Graviton 4 with two chips",
+   "note": "By Chips and Cheese. On average, in a picture."
+  },
+  {
+   "unit": "many",
+   "name": "An atomic on a line in the first cache",
+   "value": "done there, unless the chip decides otherwise",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/641a842b8df5201251bf37ca"
+  },
+  {
+   "unit": "many",
+   "name": "An atomic on a line it doesn't own",
+   "value": "sent out to be done where the line is",
+   "unit_of": null,
+   "kind": "documented",
+   "source": "https://documentation-service.arm.com/static/641a842b8df5201251bf37ca",
+   "note": "In the shared cache or the mesh. Fetching the line first with PRFM PSTL1KEEP keeps it here."
+  }
+ ],
  "curves": [],
  "memory": [
   {
@@ -36,6 +379,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -63,6 +407,7 @@
     "unit": "pages",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "line": {
@@ -77,6 +422,7 @@
     "unit": "",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    }
   },
@@ -117,6 +463,7 @@
     "unit": "pages",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "line": {
@@ -131,6 +478,7 @@
     "unit": "",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "latency": {
@@ -158,6 +506,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -171,7 +520,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. They measured it."
+    "note": "By Chips and Cheese. They measured it.",
+    "on": "Graviton 4, same V2 core"
    },
    "bandwidth": {
     "value": 48,
@@ -199,6 +549,7 @@
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "ways": {
@@ -219,14 +570,14 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Chips and Cheese measured 11."
+    "note": "Chips and Cheese measured 11 on Graviton 4."
    },
    "bandwidth": {
     "value": 128,
     "unit": "bytes a cycle",
     "kind": "documented",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Chips and Cheese measured just under 32."
+    "note": "Chips and Cheese measured just under 32 on Graviton 4."
    }
   },
   {
@@ -240,13 +591,15 @@
     "unit": "MB",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. Graviton 4. Each maker chooses its own."
+    "note": "By Chips and Cheese. Each maker chooses its own.",
+    "on": "Graviton 4"
    },
    "line": {
     "value": 64,
     "unit": "bytes",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "on": "Graviton 4, same V2 core",
     "note": "By Chips and Cheese."
    },
    "latency": {
@@ -254,7 +607,8 @@
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "note": "By Chips and Cheese. They measured a Graviton 4."
+    "on": "Graviton 4",
+    "note": "By Chips and Cheese."
    }
   },
   {
@@ -262,7 +616,16 @@
    "name": "Memory",
    "kind": "main",
    "next": null,
-   "about": "Its speed belongs to the machine and not to the core."
+   "about": "Its speed belongs to the machine and not to the core.",
+   "latency": {
+    "value": 114.08,
+    "unit": "ns",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "by": "Chips and Cheese",
+    "note": "In a picture. 142.5 more for memory on the other chip.",
+    "on": "Graviton 4"
+   }
   }
  ],
  "pipeline": [
@@ -303,7 +666,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -318,14 +682,16 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    },
    "latency": {
     "value": 1,
     "unit": "cycles",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -340,7 +706,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "Possibly 14K, found by timing."
+    "note": "Possibly 14K, found by timing.",
+    "on": "Graviton 4, same V2 core"
    },
    "latency": {
     "value": 2,
@@ -348,7 +715,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "2 to 3."
+    "note": "2 to 3.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -363,7 +731,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "About, found by timing."
+    "note": "About, found by timing.",
+    "on": "Graviton 4, same V2 core"
    }
   },
   {
@@ -377,7 +746,8 @@
     "unit": "ops",
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
-    "by": "Chips and Cheese"
+    "by": "Chips and Cheese",
+    "on": "Graviton 4, same V2 core"
    },
    "width": {
     "value": 8,
@@ -423,6 +793,68 @@
    "note": "Not a limit for a loop that fits the op cache, so the model leaves it out."
   },
   {
+   "id": "pairs",
+   "stage": "front",
+   "name": "Pairs joined",
+   "kind_of": "rule",
+   "about": "Two instructions that go on as one.",
+   "cases": [
+    {
+     "text": "cmp + csel",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+    },
+    {
+     "text": "cmp + cset",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+    },
+    {
+     "text": "cmp + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+     "note": "CMN too. Not with a shifted or extended register."
+    },
+    {
+     "text": "tst + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+     "note": "Not with a shifted register."
+    },
+    {
+     "text": "bics xzr + b.cond",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+     "note": "Not with a shifted register."
+    },
+    {
+     "text": "nop + anything",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668"
+    },
+    {
+     "text": "aese + aesmc",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+     "note": "And aesd with aesimc, when both write the same register."
+    },
+    {
+     "text": "movprfx + SVE instruction",
+     "says": "joined",
+     "kind": "documented",
+     "source": "https://documentation-service.arm.com/static/668bc0a369e89f01e39c4668",
+     "note": "For the forms in the guide's section 4.17."
+    }
+   ]
+  },
+  {
    "id": "rename",
    "stage": "middle",
    "name": "Rename and dispatch",
@@ -440,7 +872,8 @@
       "kind": "documented",
       "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
       "by": "Chips and Cheese",
-      "note": "The most they could keep up."
+      "note": "The most they could keep up.",
+      "on": "Graviton 4, same V2 core"
      },
      {
       "value": 6,
@@ -471,7 +904,8 @@
     "kind": "documented",
     "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
     "by": "Chips and Cheese",
-    "note": "Just under 4, as they measured. Zeros went at 6."
+    "note": "Just under 4, as they measured. Zeros went at 6.",
+    "on": "Graviton 4, same V2 core"
    },
    "cases": [
     {
@@ -487,27 +921,6 @@
      "kind": "documented",
      "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
      "note": "Some of them, by Arm's words."
-    }
-   ]
-  },
-  {
-   "id": "pairs",
-   "stage": "front",
-   "name": "Pairs joined",
-   "kind_of": "rule",
-   "about": "Two instructions that go on as one.",
-   "cases": [
-    {
-     "text": "cmp + csel",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
-    },
-    {
-     "text": "cmp + cset",
-     "says": "joined",
-     "kind": "documented",
-     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
     }
    ]
   },
@@ -538,17 +951,131 @@
    ]
   },
   {
-   "id": "wait_int",
-   "stage": "back",
-   "name": "Whole-number schedulers",
+   "id": "regs_int",
+   "name": "Whole-number registers",
    "kind_of": "queue",
-   "about": "Where whole-number work waits for its inputs.",
+   "stage": "middle",
+   "next": [
+    "wait_int0",
+    "wait_int1",
+    "wait_int2",
+    "wait_int3",
+    "wait_int4",
+    "wait_int5"
+   ],
+   "about": "Registers for results that aren't final yet.",
+   "takes": [
+    "int",
+    "shift",
+    "mul",
+    "div",
+    "bits",
+    "load"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "int",
+   "size": {
+    "value": 213,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "by": "Chips and Cheese",
+    "note": "About, free for work in flight, in a picture.",
+    "on": "Graviton 4, same V2 core"
+   }
+  },
+  {
+   "id": "regs_flags",
+   "name": "Flag registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_int0",
+    "wait_int1"
+   ],
+   "about": "The same for the results of compares.",
+   "takes": [
+    "flags"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "flags",
+   "size": {
+    "value": 86,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Graviton 4, same V2 core"
+   }
+  },
+  {
+   "id": "regs_fp",
+   "name": "Vector registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait_fp0",
+    "wait_fp1"
+   ],
+   "about": "The same for vectors and floating point.",
+   "takes": [
+    "fp",
+    "fdiv",
+    "simd"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "fp",
+   "size": {
+    "value": 188,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "by": "Chips and Cheese",
+    "note": "About, of 128 bits, in a picture.",
+    "on": "Graviton 4, same V2 core"
+   }
+  },
+  {
+   "id": "wait_line",
+   "name": "Queue before the vector schedulers",
+   "kind_of": "table",
+   "stage": "middle",
+   "next": [
+    "wait_fp0",
+    "wait_fp1"
+   ],
+   "about": "Holds vector work when the schedulers are full, so that the rest can go on.",
+   "size": {
+    "value": 36,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "by": "Chips and Cheese",
+    "note": "About, in a picture.",
+    "on": "Graviton 4, same V2 core"
+   },
+   "note": "Work here can't start. The model leaves it out, so it stops too early when the vector schedulers fill."
+  },
+  {
+   "id": "wait_int0",
+   "stage": "back",
+   "name": "Whole-number scheduler 0",
+   "kind_of": "queue",
+   "about": "Where work for this unit and branch unit 0 waits for its inputs.",
    "takes": [
     "int",
     "shift",
     "flags",
-    "mul",
-    "div",
     "bits",
     "branch",
     "jump"
@@ -558,25 +1085,158 @@
     "issued"
    ],
    "size": {
-    "value": 132,
+    "value": 22,
     "unit": "ops",
     "kind": "documented",
     "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Six of 22, as the slide draws them, joined here. One can fill up before the others: with adds that depend on branches, Chips and Cheese got at most 60 in."
+    "note": "With adds that depend on branches, Chips and Cheese got at most 60 into all six. The model puts an op in the emptiest one that takes it. That is the model's own rule: how the chip chooses isn't published."
    },
    "next": [
-    "b",
-    "s",
-    "m0",
+    "s0",
+    "b0"
+   ]
+  },
+  {
+   "id": "wait_int1",
+   "stage": "back",
+   "name": "Whole-number scheduler 1",
+   "kind_of": "queue",
+   "about": "The same, with branch unit 1.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
+    "s1",
+    "b1"
+   ]
+  },
+  {
+   "id": "wait_int2",
+   "stage": "back",
+   "name": "Whole-number scheduler 2",
+   "kind_of": "queue",
+   "about": "The same for the unit that divides.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "mul",
+    "div"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
+    "m0"
+   ]
+  },
+  {
+   "id": "wait_int3",
+   "stage": "back",
+   "name": "Whole-number scheduler 3",
+   "kind_of": "queue",
+   "about": "The same for the other one that multiplies.",
+   "takes": [
+    "int",
+    "shift",
+    "flags",
+    "bits",
+    "mul"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
     "m1"
    ]
   },
   {
-   "id": "wait_fp",
+   "id": "wait_int4",
    "stage": "back",
-   "name": "Vector schedulers",
+   "name": "Whole-number scheduler 4",
    "kind_of": "queue",
-   "about": "Where vector work waits.",
+   "about": "The same for a simple unit.",
+   "takes": [
+    "int",
+    "shift",
+    "bits"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
+    "note": "Chips and Cheese think that Graviton 4 left out this unit and the next one, and their schedulers with them."
+   },
+   "next": [
+    "s2"
+   ]
+  },
+  {
+   "id": "wait_int5",
+   "stage": "back",
+   "name": "Whole-number scheduler 5",
+   "kind_of": "queue",
+   "about": "The same for a simple unit.",
+   "takes": [
+    "int",
+    "shift",
+    "bits"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 22,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
+    "s3"
+   ]
+  },
+  {
+   "id": "wait_fp0",
+   "stage": "back",
+   "name": "Vector scheduler 0",
+   "kind_of": "queue",
+   "about": "Where vector work for units 0 and 1 waits.",
    "takes": [
     "fp",
     "fdiv",
@@ -587,16 +1247,70 @@
     "issued"
    ],
    "size": {
-    "value": 56,
+    "value": 28,
     "unit": "ops",
     "kind": "documented",
-    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Two of 28, joined here."
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
    },
    "next": [
-    "v02",
-    "v13"
+    "v0",
+    "v1"
    ]
+  },
+  {
+   "id": "wait_fp1",
+   "stage": "back",
+   "name": "Vector scheduler 1",
+   "kind_of": "queue",
+   "about": "Where vector work for units 2 and 3 waits.",
+   "takes": [
+    "fp",
+    "fdiv",
+    "simd"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 28,
+    "unit": "ops",
+    "kind": "documented",
+    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf"
+   },
+   "next": [
+    "v2",
+    "v3"
+   ]
+  },
+  {
+   "id": "wait_mem",
+   "name": "Schedulers for addresses",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "l01",
+    "l2",
+    "d"
+   ],
+   "about": "Where loads and stores wait. Each of the three units has its own.",
+   "takes": [
+    "load",
+    "store"
+   ],
+   "held": [
+    "renamed",
+    "issued"
+   ],
+   "size": {
+    "value": 48,
+    "unit": "ops",
+    "kind": "modelled",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "by": "Chips and Cheese",
+    "note": "Three of 16.",
+    "on": "Graviton 4, same V2 core"
+   }
   },
   {
    "id": "loads",
@@ -612,11 +1326,13 @@
     "retired"
    ],
    "size": {
-    "value": null,
+    "value": 175,
     "unit": "loads",
-    "kind": "unknown",
-    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Neither Arm's slides nor Chips and Cheese's article gives it."
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "by": "Chips and Cheese",
+    "note": "About, in a picture.",
+    "on": "Graviton 4, same V2 core"
    },
    "next": [
     "l01",
@@ -637,11 +1353,13 @@
     "written"
    ],
    "size": {
-    "value": null,
+    "value": 80,
     "unit": "stores",
-    "kind": "unknown",
-    "source": "https://hc2023.hotchips.org/assets/program/conference/day1/CPU1/HC2023.Arm.MagnusBruce.v04.FINAL.pdf",
-    "note": "Neither Arm's slides nor Chips and Cheese's article gives it."
+    "kind": "documented",
+    "source": "https://chipsandcheese.com/p/arms-neoverse-v2-in-awss-graviton-4",
+    "by": "Chips and Cheese",
+    "note": "In a picture.",
+    "on": "Graviton 4, same V2 core"
    },
    "next": [
     "l01",
@@ -649,9 +1367,9 @@
    ]
   },
   {
-   "id": "b",
+   "id": "b0",
    "stage": "back",
-   "name": "Branch units",
+   "name": "Branch unit 0",
    "kind_of": "unit",
    "about": "Branches.",
    "takes": [
@@ -659,8 +1377,8 @@
     "jump"
    ],
    "count": {
-    "value": 2,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
@@ -674,20 +1392,45 @@
    }
   },
   {
-   "id": "s",
+   "id": "b1",
    "stage": "back",
-   "name": "Simple whole-number units",
+   "name": "Branch unit 1",
+   "kind_of": "unit",
+   "about": "Branches.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "s0",
+   "stage": "back",
+   "name": "Simple whole-number unit 0",
    "kind_of": "unit",
    "about": "Work that takes one cycle.",
    "takes": [
     "int",
     "shift",
-    "flags",
-    "bits"
+    "bits",
+    "flags"
    ],
    "count": {
-    "value": 4,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
@@ -699,7 +1442,86 @@
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
    },
-   "note": "Only two of the four set the flags. Chips and Cheese could keep up 4 adds a cycle on all six units."
+   "note": "Chips and Cheese could keep up 4 adds a cycle on all six units."
+  },
+  {
+   "id": "s1",
+   "stage": "back",
+   "name": "Simple whole-number unit 1",
+   "kind_of": "unit",
+   "about": "Work that takes one cycle.",
+   "takes": [
+    "int",
+    "shift",
+    "bits",
+    "flags"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "s2",
+   "stage": "back",
+   "name": "Simple whole-number unit 2",
+   "kind_of": "unit",
+   "about": "Work that takes one cycle.",
+   "takes": [
+    "int",
+    "shift",
+    "bits"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "s3",
+   "stage": "back",
+   "name": "Simple whole-number unit 3",
+   "kind_of": "unit",
+   "about": "Work that takes one cycle.",
+   "takes": [
+    "int",
+    "shift",
+    "bits"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
   },
   {
    "id": "m0",
@@ -759,19 +1581,19 @@
    }
   },
   {
-   "id": "v02",
+   "id": "v0",
    "stage": "back",
-   "name": "Vector units 0 and 2",
+   "name": "Vector unit 0",
    "kind_of": "unit",
-   "about": "Floating point and vectors, 128 bits each. These two also divide.",
+   "about": "Floating point and vectors, 128 bits. It also divides.",
    "takes": [
     "fp",
-    "fdiv",
-    "simd"
+    "simd",
+    "fdiv"
    ],
    "count": {
-    "value": 2,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
@@ -785,18 +1607,69 @@
    }
   },
   {
-   "id": "v13",
+   "id": "v1",
    "stage": "back",
-   "name": "Vector units 1 and 3",
+   "name": "Vector unit 1",
    "kind_of": "unit",
-   "about": "Floating point and vectors, 128 bits each.",
+   "about": "Floating point and vectors, 128 bits.",
    "takes": [
     "fp",
     "simd"
    ],
    "count": {
-    "value": 2,
-    "unit": "units",
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "v2",
+   "stage": "back",
+   "name": "Vector unit 2",
+   "kind_of": "unit",
+   "about": "Floating point and vectors, 128 bits. It also divides.",
+   "takes": [
+    "fp",
+    "simd",
+    "fdiv"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   },
+   "rate": {
+    "value": 1,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
+    "by": "Arm, as LLVM's table takes it from the V2 optimization guide"
+   }
+  },
+  {
+   "id": "v3",
+   "stage": "back",
+   "name": "Vector unit 3",
+   "kind_of": "unit",
+   "about": "Floating point and vectors, 128 bits.",
+   "takes": [
+    "fp",
+    "simd"
+   ],
+   "count": {
+    "value": 1,
+    "unit": "unit",
     "kind": "documented",
     "source": "https://github.com/llvm/llvm-project/blob/main/llvm/lib/Target/AArch64/AArch64SchedNeoverseV2.td",
     "by": "Arm, as LLVM's table takes it from the V2 optimization guide"

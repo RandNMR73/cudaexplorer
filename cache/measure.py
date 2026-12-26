@@ -89,8 +89,17 @@ def low(v):
     return round(v[0], 1), [round(v[0], 1), round(statistics.median(v), 1)]
 
 
+# What Apple's CPU optimization guide says of a chip that couldn't be found out here. The guide needs a developer account: this is what Jiajie Chen quotes from it.
+GUIDE = {"apple_m3": {"p_ways": 16, "e_ways": 16, "slc": (8 << 20, 16, 128)}}
+
+
+def guide(value, unit, name, note=None):
+    return {"value": value, "unit": unit, "kind": "documented", "source": "https://jia.je/hardware/2024/12/26/apple-m1/", "by": "Apple's CPU optimization guide, as quoted by Jiajie Chen", "on": name, **({"note": note} if note else {})}
+
+
 def write():
     id_, name = chip()
+    told = GUIDE.get(id_, {})
     s = Samples(HERE / "samples" / f"{id_}.jsonl")
     cmd = lambda part: f"python3 cache/measure.py {part}"  # noqa: E731
 
@@ -143,7 +152,7 @@ def write():
             v = sorted(x for t in inside for x in t)
             l1d["latency"] = measured(*[low(v)[0], "cycles", f"latency-{k}", low(v)[1]], LOW)
         l1d["bandwidth"] = band("read", 1, 0.0625 if core == "P" else 0.0312)
-        l1d["replacement"] = unknown("None of the four rules the simulator knows. With nine lines for each set of eight, dropping the one unused longest or its tree of bits would miss 98% of the time, first in first out 25% and chance 22%. The measured time fits about 39% (python3 cache/compare.py 'just over L1')." if (id_, core) == ("apple_m3", "P") else "Not looked for.")
+        l1d["replacement"] = unknown("None of the four rules the simulator knows. With nine lines for each set of eight, dropping the one unused longest or its tree of bits would miss 98% of the time, first in first out 25% and chance 22%. The measured time fits about 39% (python3 cache/compare.py 'just over L1')." if (id_, core) == ("apple_m3", "P") else "Not looked for here, and no page read says it.")
         memory.append(l1d)
         groups = [x for x in s.all if x["core"] == core and x["what"] == "group" and x["ways"] and x["with"] > x["without"] * 1.5 > 0]
         found = statistics.multimode([x["ways"] for x in groups]) if groups else []
@@ -154,18 +163,22 @@ def write():
             all_ = sorted(x["ways"] for x in groups)
             l2_["ways"] = measured(found[0], "", f"group-{k}", [all_[0], all_[-1]], f"The fewest lines that push another one out: {agree} of {len(all_)} searches found {found[0]}.")
         else:
-            l2_["ways"] = unknown(f"Looked for with {cmd('group-' + k)}, but no search found a set of lines that push another one out and still did when asked again.")
+            tried = f"ooked for with {cmd('group-' + k)}, but no search found a set of lines that push another one out and still did when asked again."
+            l2_["ways"] = guide(told[f"{k}_ways"], "", name, "Not seen here: l" + tried) if f"{k}_ways" in told else unknown("L" + tried)
         if mid:
             l2_["latency"] = measured(low(sorted(mid))[0], "cycles", f"latency-{k}", low(sorted(mid))[1], "From first asking to having it, a page at a time, 512 KB to 2 MB. " + LOW)
         l2_["bandwidth"] = band("read", 1, 2.0)
         memory.append(l2_)
         memory.append({"id": f"{k}_l1i", "name": "L1 instructions", "kind": "cache", "holds": "instructions", "next": f"{k}_l2", "count": doc("physicalcpu", ""), "size": doc("l1icachesize"), "line": line, "about": "Holds the program's code; its data never goes in."})
         page_ = documented(int(sysctl("hw.pagesize")), "bytes", "sysctl hw.pagesize")
-        t1 = {"id": f"{k}_tlb1", "name": "First TLB", "kind": "tlb", "next": f"{k}_tlb2", "for": f"{k}_l1d", "count": doc("physicalcpu", ""), "shared_by": documented(1, "core", "each core translates for itself"), "line": page_,
+        def own(more, cores=f"sysctl hw.perflevel{level}.physicalcpu"):          # macOS counts the cores, and nothing says whose the TLBs are
+            why = "Worked out: macOS doesn't list TLBs. One for each core is assumed, as every core translates its own addresses." + more
+            return {"count": {**documented(ctl("physicalcpu"), "", cores, why), "kind": "modelled"}, "shared_by": {**documented(1, "core", cores, why), "kind": "modelled"}}
+        t1 = {"id": f"{k}_tlb1", "name": "First TLB", "kind": "tlb", "next": f"{k}_tlb2", "for": f"{k}_l1d", **own(""), "line": page_,
               "size": measured(fit, "pages", "pages", [fit, spill - 1], f"{fit} pages show no extra cost and {spill} do."), "about": "Where a page is in memory, for the pages used last."}
         after = min(v[0] for n, v in pages.items() if n > spill)
         t1["latency"] = measured(round(after - base, 1), "cycles more when it misses", "pages", [round(after - base, 1), round(after - base, 1)])
-        t2 = {"id": f"{k}_tlb2", "name": "Second TLB", "kind": "tlb", "next": None, "count": doc("physicalcpu", ""), "shared_by": documented(1, "core", "each core translates for itself"), "line": page_, "about": "Asked when the first one doesn't have the page. After it the core has to look in memory."}
+        t2 = {"id": f"{k}_tlb2", "name": "Second TLB", "kind": "tlb", "next": None, **own(" On the M1 one author suspects that the whole cluster shares its second one."), "line": page_, "about": "Asked when the first one doesn't have the page. After it the core has to look in memory."}
         if tlb2:
             t2["size"] = {"value": tlb2[0], "unit": "pages", "kind": "measured", "source": "python3 explorer.py ask 'ldr x0, [x1, x0]' (the instruction atlas's measurement)", "spread": tlb2[1], "when": "2026-12-23", "on": name, "note": f"Seen here too: {max(second)} pages still fit." if second else ""}
         memory += [t1, t2]
@@ -180,9 +193,12 @@ def write():
             if pts:
                 curves.append({"unit": f"{k}_core", "name": "Load latency by step, out of all caches", "series": what, "x": "lines from one load to the next", "y": "cycles", "points": sorted(pts), "source": cmd(f"stride-{k}"), **base_c})
         ns[k] = {"far": sorted(far), "near": sorted(near)}
-    memory.append({"id": "slc", "name": "System cache", "kind": "cache", "next": "mem", "count": unknown("Apple names one system cache for the chip; macOS doesn't report it."), "line": unknown("Not looked for."),
-                   "size": unknown("Apple doesn't state it and macOS doesn't report it. The latency beyond L2 rises slowly from 16 to 40 MB instead of in a step, so a size can't be read off it: L2, this cache and other programs all blur it."),
-                   "latency": unknown("It never stands alone in the curve."), "about": "In front of memory, shared by the processor, the graphics and everything else on the chip."})
+    blur = "The latency beyond L2 rises slowly from 16 to 40 MB instead of in a step, so a size can't be read off it: L2, this cache and other programs all blur it."
+    size, ways_, line_ = told.get("slc", (None, None, None))
+    memory.append({"id": "slc", "name": "System cache", "kind": "cache", "next": "mem", "count": guide(1, "", name) if size else unknown("Apple names one system cache for the chip; macOS doesn't report it."),
+                   "line": guide(line_, "bytes", name) if size else unknown("Not looked for."), "ways": guide(ways_, "", name) if size else None,
+                   "size": guide(size, "bytes", name, "Not seen here. " + blur) if size else unknown("Apple doesn't state it and macOS doesn't report it. " + blur),
+                   "latency": unknown("It never stands alone in the curve, and no page read gives it for this chip. On an M1, 7-cpu.com has 18 cycles and 10 to 15 ns."), "about": "In front of memory, shared by the processor, the graphics and everything else on the chip."})
     v, w = ns["p"]["far"], ns["p"]["near"]
     four = max((x["gbs"] for x in s.all if x["core"] == "P" and x["what"] == "read" and x.get("threads") == 4 and x["x"] > 1e8), default=None)
     mem = {"id": "mem", "name": "Memory", "kind": "main", "next": None, "count": documented(1, "", "sysctl hw.memsize"), "size": documented(int(sysctl("hw.memsize")) >> 30, "GB", "sysctl hw.memsize"), "about": "The chip's own LPDDR5."}
