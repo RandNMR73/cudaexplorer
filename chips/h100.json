@@ -3294,14 +3294,11 @@
    "name": "Two 16-bit float multiply-adds a lane",
    "example": "HFMA2 R0, R1, R2, R3",
    "latency": {
-    "value": 4,
+    "value": null,
     "unit": "cycles",
-    "kind": "measured",
-    "source": "sass-isa/timing/law.json, sm_90a",
-    "by": "the authors of CUDA Explorer",
-    "when": "before 2026-12-23",
-    "on": "NVIDIA H100",
-    "note": "As the other instructions of these cores"
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not in the timing table for Hopper; 5 on an L4 and 4 on a B200."
    },
    "rate": {
     "value": 2.0,
@@ -3320,14 +3317,11 @@
    "name": "Dot product of 8-bit numbers",
    "example": "IDP.4A.S8.S8 R0, R1, R2, R3",
    "latency": {
-    "value": 4,
+    "value": null,
     "unit": "cycles",
-    "kind": "measured",
-    "source": "sass-isa/timing/law.json, sm_90a",
-    "by": "the authors of CUDA Explorer",
-    "when": "before 2026-12-23",
-    "on": "NVIDIA H100",
-    "note": "As the other instructions of these cores"
+    "kind": "unknown",
+    "source": "Looked for in the documents and papers named in the note, and in this repository",
+    "note": "Not in the timing table for Hopper; 4 on a B200."
    },
    "rate": {
     "value": 2.0,
