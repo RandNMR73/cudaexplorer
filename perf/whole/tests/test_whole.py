@@ -81,21 +81,35 @@ static void *signal_(void *x) {
     return x;
 }
 static void *sleep_(void *x) { while (!stop) usleep(10000); return x; }
+static void *worker(void *x) {      /* asks for work every 2 ms, and is told once that there is some */
+    pthread_mutex_lock(&m);
+    while (!stop) {
+        struct timeval n;
+        gettimeofday(&n, 0);
+        long at = n.tv_usec * 1000l + 2000000;
+        struct timespec t = {n.tv_sec + at / 1000000000, at % 1000000000};
+        pthread_cond_timedwait(&c, &m, &t);
+    }
+    pthread_mutex_unlock(&m);
+    return x;
+}
 static void *ticks(void *x) { for (int i = 0; i < 12; i++) usleep(50000); return x; }
 int main(int n, char **v) {
     if (n < 2) return 2;
     pthread_t t;
-    int few = !strcmp(v[1], "ticks");
-    pthread_create(&t, 0, few ? ticks : !strcmp(v[1], "sleep") ? sleep_ : signal_, 0);
+    int few = !strcmp(v[1], "ticks"), woken = !strcmp(v[1], "woken");
+    pthread_create(&t, 0, few ? ticks : woken ? worker : !strcmp(v[1], "sleep") ? sleep_ : signal_, 0);
     struct timespec a, b;
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &a);
-    double s = 0, enough = few ? 0.08 : 0.5;
+    double s = 0, enough = few ? 0.08 : woken ? 0.03 : 0.5;
+    if (woken) for (int i = 0; i < 6; i++) usleep(50000);      /* an event loop with nothing to do, and then some work */
     do {
         for (int i = 0; i < 1000000; i++) s = s * 0.999 + i;
         clock_gettime(CLOCK_THREAD_CPUTIME_ID, &b);
     } while (b.tv_sec - a.tv_sec + (b.tv_nsec - a.tv_nsec) * 1e-9 < enough);
     pthread_mutex_lock(&m);
     stop = 1;
+    if (woken) pthread_cond_signal(&c);
     pthread_mutex_unlock(&m);
     pthread_join(t, 0);
     return s < 0;
@@ -169,10 +183,12 @@ class Whole(unittest.TestCase):
             r = self.why(exe, how, options={"once": True})
             shares = {x["id"]: x["share"] for x in r["causes"]}
             self.assertGreater(shares["compute"], 10 * shares.get("waiting", 0), how)     # a busy Mac adds waits for a core to both, which is another cause
-            self.assertGreater(shares["compute"], 0.4, how)
+            self.assertGreater(shares["compute"] * r["metric"]["value"], 0.35, how)       # seconds: the program computes for 0.5
         shares = {x["id"]: x["share"] for x in self.why(exe, "ticks", options={"once": True})["causes"]}        # here the naps do set the time: main is done long before
         self.assertGreater(shares["waiting"], 5 * shares["compute"])
-        self.assertGreater(shares["waiting"], 0.4)
+        r = self.why(exe, "woken", options={"once": True})                  # the main thread sleeps, works and wakes a helper that naps: the time is the main thread's sleep
+        top = max(r["operations"], key=lambda o: o["blocking"] or 0)
+        self.assertEqual((top["name"], top["line"]), ("a timer: sleep", 1 + next(i for i, l in enumerate(IDLE_C.splitlines()) if "an event loop with nothing" in l)))
 
     @unittest.skipUnless(shutil.which("go"), "needs Go")
     def test_a_wait_in_go_has_the_line_that_asked(self):

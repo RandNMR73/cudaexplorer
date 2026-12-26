@@ -91,7 +91,7 @@ class Run:
         self.waits, self.wait_ends, self.clocks = {}, {}, {}
         self.writes = defaultdict(list)
         self.dead_end = 0
-        self.asked = []                         # who the path left while they waited for another thread, the last one last: (process, thread, since when, stacks of timers met since)
+        self.asked = []                         # who the path left while they waited for another thread, the last one last: (process, thread, since when, stacks of timers met since, or None for a sleeper that was woken)
         for p in processes:
             for tid in p.threads():
                 calls = p.calls.get(tid, [])
@@ -228,21 +228,28 @@ class Run:
             i += 1
         return out
 
+    def slept(self, p, tid, c):
+        """The last time before this wait that the thread waited at the same place until its time was up, or None. Only its last few waits count."""
+        calls, i = self.waits[p, tid], bisect_left(self.wait_ends[p, tid], c.t1)
+        return next((x for x in reversed(calls[max(0, i - 4):i]) if x is not c and x.stack == c.stack and x.kind == c.kind and self.timer(p, x)), None)
+
     def idle(self, p, tid, c):
         """A thread that wakes up every so often to see whether there is something to do, such as whether to stop. Somebody waited for it in the end, and got its answer the next
         time it looked. What it did before they waited held nobody up: until then they were busy themselves, and the path is theirs. It is such a thread when this is the last time
         it slept there, it had begun before they waited, and it had just slept at the same place before. Whoever waited must not have been waiting for some other thread's signal
-        until then: such a worker had nothing to do either, and an event loop that wakes up early looks like this too. Returns (process, thread, since when) of whoever waited, or None."""
+        until then: such a worker had nothing to do either, and an event loop that wakes up early looks like this too. Nor may it be a sleeper of this kind itself, woken early. And
+        the sleep must have lasted until they waited, or nearly: a thread that then worked for longer than it had slept wasn't idle. Returns (process, thread, since when) of
+        whoever waited, or None."""
         if not self.asked or not self.timer(p, c):
             return None
         q, other, since, met = self.asked[-1]
+        if met is None:
+            return None
         last = c.stack not in met
         met.add(c.stack)
-        if not last or c.t0 > since:
+        if not last or c.t0 > since or since - c.t1 > c.t1 - c.t0:
             return None
-        calls = self.waits[p, tid]
-        i = bisect_left(self.wait_ends[p, tid], c.t1)
-        before = next((x for x in reversed(calls[max(0, i - 4):i]) if x.stack == c.stack and x.kind == c.kind and self.timer(p, x)), None)
+        before = self.slept(p, tid, c)
         if not before or self.signalled(q, other, before.t0, min(since, c.t1)) > (min(since, c.t1) - before.t0) / 2:
             return None
         self.asked.pop()
@@ -328,7 +335,7 @@ class Run:
             got = self.waker(p, tid, c, who)
             if got and got[0] <= t and not (got[1] is p and got[2] == tid):
                 out.append(Step(got[0], t, p, tid, "system", "wake-up delay", c))
-                self.asked = [x for x in self.asked if x[:2] not in ((p, tid), (got[1], got[2]))] + [(p, tid, c.t0, set())]
+                self.asked = [x for x in self.asked if x[:2] not in ((p, tid), (got[1], got[2]))] + [(p, tid, c.t0, None if self.slept(p, tid, c) else set())]
                 return got[1], got[2], got[0]
             holder = self.holder(p, tid, c.t0, t) if item == GIL else None
             if holder:
