@@ -689,7 +689,7 @@
     "unit": "ns",
     "kind": "documented",
     "source": "https://old.hotchips.org/hc31/HC31_1.2_20190816_Arm_Neoverse_N1_CPU.pdf",
-    "note": "For a load.",
+    "note": "For a load. Chips and Cheese measured 35.05 ns for 16 MB on an Ampere Altra.",
     "on": "Arm's reference design with 64 cores and 64 MB"
    },
    "bandwidth": {
@@ -895,27 +895,35 @@
    "takes": [
     "zero"
    ],
+   "width": {
+    "value": 3.63,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/10/22/deep-diving-neoverse-n1/",
+    "by": "Chips and Cheese",
+    "note": "mov x0, #0, as they measured."
+   },
    "cases": [
     {
      "text": "mov x0, #0",
      "says": "removed",
      "kind": "documented",
-     "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
-     "note": "By Chips and Cheese. They found that it takes no unit."
+     "source": "https://old.chipsandcheese.com/2021/10/22/deep-diving-neoverse-n1/",
+     "note": "By Chips and Cheese. 3.63 a cycle, more than the three units do."
     },
     {
      "text": "mov x0, x1",
      "says": "unknown",
      "kind": "unknown",
      "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
-     "note": "By Chips and Cheese. Arm's white paper says that simple moves are removed. Chips and Cheese measured that they still take a unit, and that only some stop waiting for each other."
+     "note": "By Chips and Cheese. Arm's white paper says that simple moves are removed. Chips and Cheese measured 2.86 a cycle, so they still take a unit, and 1.38 when each needs the last."
     },
     {
      "text": "eor x0, x0, x0",
      "says": "kept",
      "kind": "documented",
-     "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
-     "note": "By Chips and Cheese."
+     "source": "https://old.chipsandcheese.com/2021/10/22/deep-diving-neoverse-n1/",
+     "note": "By Chips and Cheese. One a cycle, as a chain."
     }
    ]
   },
@@ -967,11 +975,37 @@
    ],
    "file": "int",
    "size": {
-    "value": null,
+    "value": 120,
     "unit": "registers",
-    "kind": "unknown",
-    "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
-    "note": "Arm doesn't publish it, and Chips and Cheese show their result only in a picture."
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2023/08/11/arms-cortex-a710-winning-by-default/",
+    "by": "Chips and Cheese",
+    "note": "All there are, it seems: by the same count the N2's 147 has 116 free for work in flight."
+   }
+  },
+  {
+   "id": "regs_flags",
+   "name": "Flag registers",
+   "kind_of": "queue",
+   "stage": "middle",
+   "next": [
+    "wait"
+   ],
+   "about": "The same for the results of compares.",
+   "takes": [
+    "flags"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "file": "flags",
+   "size": {
+    "value": 39,
+    "unit": "registers",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2023/08/11/arms-cortex-a710-winning-by-default/",
+    "by": "Chips and Cheese"
    }
   },
   {
@@ -1000,11 +1034,12 @@
    ],
    "file": "fp",
    "size": {
-    "value": null,
+    "value": 128,
     "unit": "registers",
-    "kind": "unknown",
-    "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
-    "note": "Arm doesn't publish it, and Chips and Cheese show their result only in a picture."
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2023/08/11/arms-cortex-a710-winning-by-default/",
+    "by": "Chips and Cheese",
+    "note": "Of 128 bits. Fewer may be free for work in flight."
    }
   },
   {
@@ -1059,7 +1094,7 @@
       "kind": "documented",
       "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
       "by": "Chips and Cheese",
-      "note": "What they could fill."
+      "note": "What they could fill. Another article of theirs says 64."
      }
     ]
    }
@@ -1093,9 +1128,35 @@
       "kind": "documented",
       "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
       "by": "Chips and Cheese",
-      "note": "What they could fill."
+      "note": "What they could fill. Another article of theirs says 36."
      }
     ]
+   }
+  },
+  {
+   "id": "jumps",
+   "name": "Branch order buffer",
+   "kind_of": "queue",
+   "stage": "back",
+   "next": [
+    "b"
+   ],
+   "about": "Branches until they are final.",
+   "takes": [
+    "branch",
+    "jump"
+   ],
+   "held": [
+    "renamed",
+    "retired"
+   ],
+   "size": {
+    "value": 36,
+    "unit": "branches",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2023/08/11/arms-cortex-a710-winning-by-default/",
+    "by": "Chips and Cheese",
+    "note": "Found by timing."
    }
   },
   {
@@ -1687,9 +1748,16 @@
     "value": 0,
     "unit": "cycles",
     "kind": "documented",
-    "source": "https://chipsandcheese.com/p/deep-diving-neoverse-n1",
+    "source": "https://old.chipsandcheese.com/2021/10/22/deep-diving-neoverse-n1/",
     "by": "Chips and Cheese",
     "note": "It needs no unit."
+   },
+   "rate": {
+    "value": 3.63,
+    "unit": "a cycle",
+    "kind": "documented",
+    "source": "https://old.chipsandcheese.com/2021/10/22/deep-diving-neoverse-n1/",
+    "by": "Chips and Cheese"
    }
   }
  ]
