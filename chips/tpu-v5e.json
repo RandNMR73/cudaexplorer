@@ -415,8 +415,8 @@
   {
    "unit": "ici",
    "name": "Time for one hop",
-   "value": 1,
-   "unit_of": "us",
+   "value": 1000,
+   "unit_of": "ns",
    "kind": "documented",
    "source": "https://jax-ml.github.io/scaling-book/tpus/",
    "note": "From the scaling book, by Google DeepMind authors. A typical figure for the links, not a measurement of this chip. v5e is used in the worked example."
@@ -1534,8 +1534,8 @@
    "core": "tc",
    "name": "Send to another chip",
    "latency": {
-    "value": 1,
-    "unit": "us",
+    "value": 1000,
+    "unit": "ns",
     "kind": "documented",
     "source": "https://jax-ml.github.io/scaling-book/sharding/",
     "note": "From the scaling book, by Google DeepMind authors. A hop, typically."
