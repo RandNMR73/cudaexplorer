@@ -49,7 +49,7 @@
     X(getaddrinfo) X(open) X(close) X(stat) X(access) X(lseek) X(unlink) X(rename) X(mkdir) X(readdir) X(truncate) X(fsync) X(fullfsync) \
     X(barrierfsync) X(fcntl) X(ioctl) X(mmap) X(munmap) X(madvise) X(mprotect) X(msync) X(sleep) X(yield) X(mutex) X(cond) X(join) X(rwlock) \
     X(semaphore) X(group) X(unfair_lock) X(address_wait) X(spawn) X(fork) X(exec) X(waitpid) X(thread_create) X(malloc) X(free) X(os_log) \
-    X(sendfile) X(socket) X(pipe) X(sigwait) X(flock) X(syscall)
+    X(sendfile) X(socket) X(pipe) X(sigwait) X(flock) X(syscall) X(copy)
 #define X(n) K_##n,
 enum kind { K_none, KINDS(X) K_last };
 #undef X
@@ -1063,6 +1063,27 @@ static int w_posix_memalign(void **p, size_t a, size_t n) {
 }
 static void w_free(void *p) { T *t = allocating(); if (!t || !p) return free(p); TIMED(K_free, frees, free(p), , return) }
 
+// --- copies from memory to memory. A small one costs one comparison more; the others are timed and summed by place ---
+
+#define COPY_LEAST 4096
+#define COPY(n, call) \
+    T *t; \
+    if (n < COPY_LEAST || !(t = allocating())) return call; \
+    t->busy = 1; \
+    uint64_t t0 = now(); \
+    void *r = call; \
+    uint64_t t1 = now(); \
+    int e = errno; \
+    small(t, K_copy, t0, t1, 0, n, 0, FRAME, 1); \
+    errno = e; \
+    t->busy = 0; \
+    return r;
+extern void *__memcpy_chk(void *, const void *, size_t, size_t), *__memmove_chk(void *, const void *, size_t, size_t);
+static void *w_memcpy(void *to, const void *from, size_t n) { COPY(n, memcpy(to, from, n)) }
+static void *w_memmove(void *to, const void *from, size_t n) { COPY(n, memmove(to, from, n)) }
+static void *w___memcpy_chk(void *to, const void *from, size_t n, size_t room) { COPY(n, __memcpy_chk(to, from, n, room)) }
+static void *w___memmove_chk(void *to, const void *from, size_t n, size_t room) { COPY(n, __memmove_chk(to, from, n, room)) }
+
 extern void _os_log_impl(void *, void *, uint8_t, const char *, uint8_t *, uint32_t);
 static void w__os_log_impl(void *a, void *b, uint8_t c, const char *d, uint8_t *e, uint32_t f) {
     T *t = in();
@@ -1332,3 +1353,4 @@ S(pthread_cond_timedwait_relative_np) S(pthread_cond_signal) S(pthread_cond_broa
 S(pthread_rwlock_unlock) S(pthread_join) S(sem_wait) S(sem_post) S(dispatch_semaphore_wait) S(dispatch_semaphore_signal) S(dispatch_group_wait)
 S(dispatch_group_leave) S(os_unfair_lock_lock) S(os_unfair_lock_unlock) S(__ulock_wait) S(__ulock_wake) S(pthread_create) S(posix_spawn)
 S(posix_spawnp) S(fork) S(execve) S(execv) S(wait4) S(waitpid) S(wait) S(malloc) S(calloc) S(realloc) S(posix_memalign) S(free) S(_exit) S(_os_log_impl)
+S(memcpy) S(memmove) S(__memcpy_chk) S(__memmove_chk)

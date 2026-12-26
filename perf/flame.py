@@ -99,6 +99,50 @@ def path(f, s) -> list[dict]:
     return [dict(zip(("name", "file", "line", "kind"), f["frames"][i])) for i in f["stacks"][s]]
 
 
+NOBODY = ("no caller left to charge", "", 0, "part")
+
+
+def reshaped(f, fold=(), hide=()) -> dict:
+    """The same flame, read another way; the saved one isn't changed.
+    fold: what these calls took is charged to whoever called them. `library` and `system` mean all of that kind; anything else is part of a library's name or file, and never matches the
+    person's own code. Nothing is lost: every total stays as it was.
+    hide: paths through these functions are left out, with all they called. A width then says in `hidden` how much that was, and its total is without it.
+    KeyError(name) when nothing here has that name."""
+    folds, seen, frames, stacks, to = [x.lower() for x in fold], set(), {}, {}, []
+
+    def folded(x):
+        hits = [k for k in folds if k == x[3] or k not in KINDS and x[3] in ("library", "system") and k in f"{x[0]} {x[1]}".lower()]
+        seen.update(hits)
+        return bool(hits)
+    away = [folded(x) for x in f["frames"]]
+    names = {x[0] for x in f["frames"]}
+    lost = [x for x in hide if x not in names] + [x for x, k in zip(fold, folds) if k not in seen and k not in ("library", "system")]
+    if lost:
+        raise KeyError(lost[0])
+    for path_ in f["stacks"]:
+        if any(f["frames"][i][0] in hide for i in path_):
+            to.append(None)
+            continue
+        kept = [tuple(f["frames"][i]) for i in path_ if not away[i]] or [NOBODY]
+        to.append(stacks.setdefault(tuple(frames.setdefault(x, len(frames)) for x in kept), len(stacks)))
+
+    def rows(values):
+        out, gone = {}, 0.0
+        for s, v, e in values:
+            if to[s] is None:
+                gone += v
+                continue
+            got = out.setdefault(to[s], [0.0, 0.0])
+            got[0] += v
+            got[1] += e * e
+        return [[s, rounded(v), rounded(math.sqrt(e))] for s, (v, e) in sorted(out.items())], rounded(gone)
+
+    def again(w):
+        values, gone = rows(w["values"])
+        return {**w, "values": values, "total": rounded(max(0.0, w["total"] - gone)), "hidden": gone}
+    return {**f, "frames": [list(x) for x in frames], "stacks": [list(x) for x in stacks], "widths": [again(w) for w in f["widths"]], "moments": [again(m) for m in f["moments"]]}
+
+
 def error(rows) -> float:
     return math.sqrt(sum(e * e for e in rows))
 

@@ -432,6 +432,11 @@ class Server(unittest.TestCase):
         self.assertEqual([x["id"] for x in got["flames"]], ["20260102-000001-aaaa"])
         code, d = self.ask("flame_change", {"a": "20260102-000002-bbbb", "b": "20260102-000001-aaaa", "width": "peak"})
         self.assertEqual((code, d["a"], d["before"] > d["after"]), (200, "20260102-000001-aaaa", True))
+        got = self.ask("flame", {"id": "20260102-000001-aaaa", "hide": ["load"]})[1]["widths"][0]
+        self.assertEqual((got["total"], got["hidden"]), (5, 9000000))
+        self.assertEqual(self.ask("flame_change", {"a": "20260102-000002-bbbb", "b": "20260102-000001-aaaa", "width": "peak", "fold": ["library"]})[0], 200)
+        for more in ({"hide": ["nobody"]}, {"hide": "load"}, {"fold": [1]}):
+            self.assertEqual(self.ask("flame", {"id": "20260102-000001-aaaa", **more})[0], 422)
         self.assertEqual(self.ask("source", {"id": "20260102-000001-aaaa", "file": str(extra)})[1]["name"], "helper.py")
         self.assertEqual(self.ask("source", {"id": "20260102-000001-aaaa", "file": "/etc/hosts"})[0], 422)
         for body in ({"a": "20260102-000001-aaaa", "b": "20260102-000001-aaaa", "width": "peak"}, {"a": "20260102-000001-aaaa", "b": "20260102-000002-bbbb", "width": "joy"}, {"a": "20260102-000001-aaaa", "b": "20260102-000002-bbbb"}):

@@ -19,7 +19,7 @@ to try. It is JSON:
 | `target` | `{name, detail}`: the exact machine (`name` is what tells two machines apart when records are compared) and how the code was built for it. Optional `load`: the machine's load before and after, and `cores`, how many it has, so that a page can say when others kept it busy. `reliable: false`: don't act on this answer |
 | `subject` | `{file, function, digest}`: what was measured, with a digest of the source |
 | `workload` | `{inputs, generated}`: the sizes and values used, and whether the tool made them up |
-| `metric` | `{name, unit, value, low, high, samples, source}`: the headline cost, with its spread |
+| `metric` | `{name, unit, value, low, high, samples, source}`: the headline cost, with its spread. Optional `instructions`: `{value, low, high, source, of}`, how many instructions `of` (one call, one run) took. It stands beside the cost and never decides whether something got faster |
 | `limit` | `{value, unit, reason, source}` or `null`: the least this machine could take for this work, and which resource sets it. An optional `covers` lists which of `arithmetic`, `bandwidth` and `latency` it takes into account: only when all three are known is a percentage of the limit shown |
 | `causes` | list of `{id, share, source, evidence}`, and `detail` for the hardware's own name for it (`NoC congestion`); the shares and `unexplained` add up to 1 |
 | `unexplained` | share of the cost no cause accounts for. Never hidden, never spread over the causes |

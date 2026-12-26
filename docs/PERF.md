@@ -15,6 +15,7 @@ From any folder: `python3 /path/to/cudaexplorer/explorer.py why FILE`. What it p
     python3 explorer.py why --last                the newest answer again; nothing runs
     python3 explorer.py history [FILE]            saved answers, with their ids
     python3 explorer.py compare                   the last two answers for one function, or name two ids
+    python3 explorer.py query 'SELECT ...'        your own question about an answer or a timeline file, in SQL; only reads
     python3 explorer.py next [ID]                 the bottlenecks in order, and the most each could save; nothing runs
     python3 explorer.py optimize | try | attempts | limit | finish     change the code and prove each gain (OPTIMIZE.md)
     python3 explorer.py causal | scaling | sweep               what a faster line, more threads, larger input or a setting would change (PERF_CAUSAL.md)
@@ -69,6 +70,7 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 | `compare` | what changed between two records |
 | `flame` | memory and time in a whole program, by path of calls, by line or by function, and what changed since an earlier answer |
 | `history` | saved records |
+| `query` | your own question, as one SQL `SELECT` over a record or a timeline file: see below |
 | `next_steps` | a record's bottlenecks in order, with the most each could save |
 | `start_goal`, `try_change`, `goal`, `state_limit`, `finish_goal` | make it faster and prove it: [OPTIMIZE.md](OPTIMIZE.md) |
 | `what_if`, `sweep` | what a faster line would gain, and what more threads, larger input or another setting change, by experiment: [PERF_CAUSAL.md](PERF_CAUSAL.md) |
@@ -79,6 +81,13 @@ For Claude Code: `claude mcp add perf -- python3 /path/to/perf/mcp.py`.
 
 `close_up` answers with a page of text and its source; `part` gives the data behind it, one place at a time. Its views are found in each hardware folder's
 `closeups.json`; `perf/closeups.py` says how to add one. Only the options named there get through, so nothing that costs money can be reached.
+
+`query` (Python 3.11 or later) puts a saved answer, or a timeline file named with `--timeline`, in a database in memory for one question. Without a question it lists the tables
+and their columns. It can only read: SQLite refuses everything else, so a question can't write, open another file or load code. It is stopped after 5 seconds and gives at most
+200 rows (2,000 with `--limit`), each text cut to 500 characters, and says when it left something out. Which spans of two units overlapped most, for example:
+
+    python3 explorer.py query --timeline run.json 'SELECT a.name, b.name, sum(min(a.end, b.end) - max(a.start, b.start)) AS s FROM spans a JOIN spans b
+        ON a.unit < b.unit AND a.start < b.end AND b.start < a.end GROUP BY 1, 2 ORDER BY s DESC LIMIT 10'
 
 No argument approves a cost. An agent is told the cost and that a person has to run it. This stops an agent that asks; it is not a wall
 against one that has a terminal of its own. Explanations run one at a time, each in its own process, and can be cancelled.

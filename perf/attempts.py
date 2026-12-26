@@ -45,6 +45,7 @@ from cli import Refused
 
 VERBS = ("next", "optimize", "try", "attempts", "goals", "limit", "finish")
 AGENT = False           # an agent asks through mcp.py: what is said then names its tools, not commands
+AGENT = False           # an agent asks through mcp.py: what is said then names its tools, not commands
 RUNS, RUNS_FUNCTION = 5, 3      # timings of each version; a function's own answer already holds many samples
 REAL, REAL_ALONE = 0.02, 0.10   # the least gain that counts: timed beside the other version, and against a time from earlier
 STUCK = 3                       # after so many right attempts in a row without a gain, another kind of change is due
@@ -483,7 +484,7 @@ def once(goal, argv, where, out, most=None) -> dict:
             clock.daemon = True
             clock.start()
         try:
-            held = flames.peak_of(p.pid) if goal["subject"].get("command") else None        # waits for its end, without a timeout: with one, Python looks only now and then
+            held, ran = flames.counts_of(p.pid) if goal["subject"].get("command") else (None, None)        # waits for its end, without a timeout: with one, Python looks only now and then
             took = time.perf_counter() - begun
             joules = finished(p.pid)
             code = p.wait()
@@ -497,7 +498,7 @@ def once(goal, argv, where, out, most=None) -> dict:
                 clock.cancel()
         after = resource.getrusage(resource.RUSAGE_CHILDREN)
     said = tail(f"{out}.err") or tail(out)
-    return {"seconds": took, "processor": after.ru_utime + after.ru_stime - used.ru_utime - used.ru_stime, "memory": held, "joules": joules, "code": code, "late": bool(late), "said": said}
+    return {"seconds": took, "processor": after.ru_utime + after.ru_stime - used.ru_utime - used.ru_stime, "memory": held, "joules": joules, "instructions": ran, "code": code, "late": bool(late), "said": said}
 
 
 def finished(pid) -> float | None:
@@ -539,7 +540,23 @@ def metric_of(runs, aim="time") -> dict | None:
     if aim == "memory" and any(not r["memory"] for r in runs):
         return None
     mid, low, high = spread([r["memory" if aim == "memory" else "seconds"] for r in runs])
-    return {"name": PEAK if aim == "memory" else "wall time", "unit": "B" if aim == "memory" else "s", "value": mid, "low": low, "high": high, "samples": len(runs), "source": "measured"}
+    return {"name": PEAK if aim == "memory" else "wall time", "unit": "B" if aim == "memory" else "s", "value": mid, "low": low, "high": high, "samples": len(runs), "source": "measured", **counted([r.get("instructions") for r in runs], "a run of the program's first process")}
+
+
+def counted(values, of) -> dict:
+    """The processor's own count of instructions, to stand in a metric beside the cost. Empty when a run has none."""
+    if not values or None in values:
+        return {}
+    return {"instructions": {"value": statistics.median(values), "low": min(values), "high": max(values), "source": "measured", "of": of}}
+
+
+def work(old, new) -> dict | None:
+    """How the count of instructions changed between two metrics. It hardly moves between runs, so it shows on a busy machine too whether a change did anything. It is never a reason
+    for a verdict: fewer instructions can take longer. `clear` is False when the two ranges touch."""
+    a, b = (m and m.get("instructions") for m in (old, new))
+    if not a or not b or not a["value"] or a["of"] != b["of"]:
+        return None
+    return {"before": a["value"], "after": b["value"], "ratio": b["value"] / a["value"], "clear": b["low"] > a["high"] or b["high"] < a["low"], "of": b["of"], "source": "measured"}
 
 
 def joules_metric(runs) -> dict | None:
@@ -552,7 +569,7 @@ def joules_metric(runs) -> dict | None:
 def joined(metrics) -> dict:
     """One metric from several answers for the same code: the middle one, and everything from the lowest low to the highest high."""
     return {**metrics[-1], "value": statistics.median(m["value"] for m in metrics), "low": min(m["low"] for m in metrics), "high": max(m["high"] for m in metrics),
-            "samples": sum(m["samples"] for m in metrics)}
+            "samples": sum(m["samples"] for m in metrics), **(counted([m["instructions"]["value"] for m in metrics], metrics[-1]["instructions"]["of"]) if all(m.get("instructions") for m in metrics) else {})}
 
 
 def judge(old, new, beside) -> tuple[str, str, dict | None]:
@@ -931,6 +948,7 @@ def attempt(goal, note, cause=None, again=False, kind=None) -> dict:
             a.update(metric=t.new, against={"n": goal["best"], "metric": old, "side_by_side": bool(t.old)}, shares=t.shares(), processor=t.processor, other=t.other, record=t.kept["id"] if t.kept else None,
                      unexplained=t.kept["record"]["unexplained"] if t.kept else None)
             a["verdict"], a["why"], a["ratio"] = judge(old, t.new, bool(t.old))
+            a["instructions"] = work(old, t.new)
             a["energy"] = spent(goal, t.joules_old or best_joules(best), t.joules, bool(t.joules_old), a["ratio"], t.level)
             if a["energy"]["warning"]:
                 t.notes.insert(0, a["energy"]["warning"])
@@ -1077,7 +1095,7 @@ def finish(goal, drop=False, held_by=None, evidence=(), not_tried=None, as_is=Fa
                     verdict, why = "wrong", seen["said"]
                 elif check_files(goal) != goal["check"]["files"]:
                     verdict, why = "unclear", "The check itself was changed since the goal began, so it can't vouch for this."
-                goal["final"] = {"when": time.time(), "metric": t.new, "against": {"n": 0, "metric": old, "side_by_side": bool(t.old)}, "ratio": ratio, "energy": used, "verdict": verdict, "why": why, "check": seen,
+                goal["final"] = {"when": time.time(), "metric": t.new, "against": {"n": 0, "metric": old, "side_by_side": bool(t.old)}, "ratio": ratio, "energy": used, "instructions": work(old, t.new), "verdict": verdict, "why": why, "check": seen,
                                  "notes": t.notes, "record": t.kept["id"] if t.kept else None}
             end = ending(t.new)             # by the last timing, which may be further from the limit
             was = best["metric"]
@@ -1152,7 +1170,7 @@ def view(goal) -> dict:
 def brief(v) -> dict:
     """A view short enough for an agent: every attempt, without the text of the changes."""
     def short(a):
-        return {k: a[k] for k in ("n", "note", "cause", "verdict", "why", "ratio", "metric", "record")} | {"energy": {i: a["energy"][i] for i in ("verdict", "ratio", "warning")} if a.get("energy") else None} | {"kind": a.get("kind"), "percent_of_its_limit": v["percent"][a["n"]], "files": a["change"]["files"][:10]}
+        return {k: a[k] for k in ("n", "note", "cause", "verdict", "why", "ratio", "metric", "record")} | {"energy": {i: a["energy"][i] for i in ("verdict", "ratio", "warning")} if a.get("energy") else None} | {"instructions": a.get("instructions"), "kind": a.get("kind"), "percent_of_its_limit": v["percent"][a["n"]], "files": a["change"]["files"][:10]}
     b = v["baseline"]
     return {"goal": v["id"], "by": v["by"], "total_energy": v["total_energy"], "ranked_by_time": v["ranked_by_time"], "status": v["status"], "subject": v["subject"], "aim": v.get("aim", "time"), "check": {k: v["check"][k] for k in ("kind", "command")}, "once": v["once"],
             "baseline": {k: b[k] for k in ("metric", "record", "notes")}, "attempts": [short(a) for a in v["attempts"]], "best": v["best"], "best_files": v["best_files"], "total": v["total"],
@@ -1271,12 +1289,18 @@ def goal_text(v, bold=lambda s: s) -> str:
                         ["Check", shlex.join(c["command"]) if c["command"] else "the output must stay the same" if c["kind"] == "same_output" else f"the output must be as in {c['file']}"],
                         *([["Build", shlex.join(v["build"])]] if v["build"] else []), *([["Flags", v["flags"]]] if v.get("flags") else [])])
     near = [reach.pct(x) if x is not None else "-" for x in v["percent"]]
+    any_ = any(a.get("instructions") for a in v["attempts"])
+
+    def ran(a):
+        w = a.get("instructions")
+        return [("" if not w else f"{cli.times(w['ratio'])}" + ("" if w["clear"] else ", the same"))] if any_ else []
     first = best_joules(v["baseline"])
-    rows = [["", "", "cost", "of limit", "beside", "energy", ""], ["0", "first version", cost(v["baseline"]["metric"]), near[0], "", energy.amount(first["value"]) if first else "-", v["baseline"]["metric"]["source"]]]
+    rows = [["", "", "cost", "of limit", "beside", "energy", *["instructions"] * any_, ""],
+            ["0", "first version", cost(v["baseline"]["metric"]), near[0], "", energy.amount(first["value"]) if first else "-", *[""] * any_, v["baseline"]["metric"]["source"]]]
     for a in v["attempts"]:
         ratio = f"{cli.times(a['ratio']['value'])} of {a['against']['n']}'s {cost({**a['against']['metric'], 'low': 0, 'high': 0}) if a['metric']['unit'] == 'B' else cli.num(a['against']['metric']['value'])}" if a["ratio"] else ""
-        rows.append([f"{a['n']}{'*' if a['n'] == n else ''}", VERDICT[a["verdict"]], cost(a["metric"]), near[a["n"]], ratio, energy_of(a), a["note"] + ("" if a["verdict"] in GAIN else f". {a['why']}")])
-    out += ["", bold("Attempts")] + cli.columns(rows) + (["  * the best so far"] if n else [])
+        rows.append([f"{a['n']}{'*' if a['n'] == n else ''}", VERDICT[a["verdict"]], cost(a["metric"]), near[a["n"]], ratio, energy_of(a), *ran(a), a["note"] + ("" if a["verdict"] in GAIN else f". {a['why']}")])
+    out += ["", bold("Attempts")] + cli.columns(rows) + (["  * the best so far"] if n else []) + (cli.wrap("Instructions are the processor's own exact count, beside the version it was timed against. It shows that a change did something even when the time is too noisy to tell. It never makes a version faster: fewer instructions can take longer.", "  ") if any_ else [])
     if v["attempts"] and v["attempts"][-1]["causes"]:
         a = v["attempts"][-1]
         unit = cli.text(a["metric"]["unit"])

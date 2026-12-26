@@ -102,11 +102,11 @@ def compared(body):
 
 
 def flame(body):
-    return graph.data(CLI, kept(body.get("id")))
+    return graph.data(CLI, FLAMES, kept(body.get("id")), body.get("fold"), body.get("hide"))
 
 
 def flame_change(body):
-    return graph.change(CLI, FLAMES, kept(body.get("a")), kept(body.get("b")), body.get("width"))
+    return graph.change(CLI, FLAMES, kept(body.get("a")), kept(body.get("b")), body.get("width"), body.get("fold"), body.get("hide"))
 
 
 def source(body):
